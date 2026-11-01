@@ -1,4 +1,4 @@
-# Applied Deep Learning Project WS 2026
+# Applied Deep Learning Project WS 2026: Energy-Shaping Controller based on Dissipative SymODE-Network
 
 ## Modifications since Deadline 1:
 
@@ -10,16 +10,26 @@ For this "Bring your own method" type project, i want to investigate Port-Hamilt
 
  Hamiltonian Neural Networks (HNN) were introduced in [ref 1][1] and extended to be able to capture damping and forcing as well in [ref 2][2] (pHNN). Generally, if one knows the connection between applied forces and system-response, it can be used to control said system i.e. bring it to a desired state. So the pHNN formulation was adapted to incorporate known external forces into the formulation for undampened systems in [ref 5][5] and further refined to also include damping in [ref 6][6]. Crucially, [ref 5][5] points out how modifying (shaping) the Hamiltonian can be used to synthesize an energy-shaping controller and [ref 6][6] also points it out, but it is not implemented for the framework from [ref 6][6]. 
 
-### Motivation for Port-Hamilton Neural Networks
+### Motivation for the Topic
 
 Many advanced control algorithms, like Model Predictive Control, rely heavily on an accurate state model of the system that is to be controlled. Historically, the modeling required careful parameter determination, which often requires substantial efforts, like experiments in wind tunnels. While generic black-box neural networks (NN) are a promising approach to predicting system dynamics directly from the data, they don't provide any physical guarantees. As a consequence of this, huge amounts of data are required to get to an acceptable level of adherence to the physical laws, which still doesn't necessarily generalize well to unseen regions in state-space. This is a problem that physics-informed neuronal networks (PINN) try to solve through various mechanisms ([ref 4][4]). Often, the sought-after guarantees, come in the form of conservation laws like energy conservation for a closed system. Generally, this conserved quantity is characterized by the Hamiltonian, which is the total energy in the system as a function of the state. One approach making use of this concept is Hamiltonian neuronal networks (HNN), which aim to predict the Hamiltonian for a given state. While more generic PINN approaches would, e.g evaluate the loss with regard to how accurately the Hamiltonian is adhered to, HNNs conserve energy exactly by construction. As opposed to this, conventional black-box NN approaches would just fit the NN to the datapoints without any consideration of energy preservation. The HNN framework has been extended to port-hamiltonian NNs (pHNN) which make it possible to also capture energy dissipation and unknown time-dependent control forces. More current research is concerned with incorporating known forcing terms into the formulation ([ref 3][3]), which is a crucial stepping stone for utilizing the inverse model as a controller.
+
+### Hamiltonian Mechanics
+
+As mentioned before, Hamiltonian mechanics describe systems not though forces, as Newtonian mechanics do, but rather through the kinetic and potential energy of a system. Where in the Newtonian system forces would be acting on a mass, in the Hamiltonian system we examine how energy is transferred from kinetic to potential energy and vice versa. One of the main concepts in Hamiltonian mechanics is that we only need position $\mathbf{q}$  and (generalized) momentum $\mathbf{p}$ to describe the state of a system. So the Hamiltonian can be given as: 
+
+```math
+H(\mathbf{q}, \mathbf{p}) = \frac{1}{2}\, \mathbf{p}^{\top} \mathbf{M}^{-1}(\mathbf{q})\, \mathbf{p} + V(\mathbf{q})\tag{1}
+```
+
+where $\mathbf{M}(\mathbf{q})$ (TODO: why is this a function of q? ) is the mass matrix and $V(\mathbf{q})$ is the potential energy of the system. So by considering $p = mv$ we can translate the formulation to Newtonian mechanics to get $H(x,\dot{x}) = \frac{1}{2} m \dot{x}^2 + E_{pot}(x)$ . 
 
 ### pHNN Formulation
 
 First, the generic HNN formulation following [ref 1][1] for a system with states $\boldsymbol{p}$ and $\boldsymbol{q}$. Without proof, assume that the Euler-Lagrange Equation
 
 ```math
-\frac{\partial \mathcal{L}}{\partial \boldsymbol{q}} - \frac{d}{dt}\frac{\partial \mathcal{L}}{\partial \dot{\boldsymbol{q}}} = 0 \tag{1}
+\frac{\partial \mathcal{L}}{\partial \boldsymbol{q}} - \frac{d}{dt}\frac{\partial \mathcal{L}}{\partial \dot{\boldsymbol{q}}} = 0 
 ```
 
 yields Hamilton's equation:
@@ -34,7 +44,7 @@ From (2) we can see that moving in the direction $\boldsymbol{S}_{\mathcal{H}} =
 \frac{d\mathcal{H}}{dt} = \frac{\partial \mathcal{H}}{\partial \boldsymbol{q}}^{\top}\dot{\boldsymbol{q}} + \frac{\partial \mathcal{H}}{\partial \boldsymbol{p}}^{\top}\dot{\boldsymbol{p}} = \frac{\partial \mathcal{H}}{\partial \boldsymbol{q}}^{\top}\frac{\partial \mathcal{H}}{\partial \boldsymbol{p}} - \frac{\partial \mathcal{H}}{\partial \boldsymbol{p}}^{\top}\frac{\partial \mathcal{H}}{\partial \boldsymbol{q}} = 0. \tag{3}
 ```
 
-In order to ensure that $(2)$ i.e. energy conservation is respected, the model is trained to output a single scalar $`\mathcal{H}_\theta(\boldsymbol{q}, \boldsymbol{p})`$ which is then differentiated with respect to its input states ($\boldsymbol{q}, \boldsymbol{p}$). This gradient can then be compared to the temporal derivative of the states to yield the cost function $(4)$.
+Generally, in order to ensure that $(2)$ i.e. energy conservation is respected, the model is trained to output a single scalar $`\mathcal{H}_\theta(\boldsymbol{q}, \boldsymbol{p})`$ which is then differentiated using the Autograd method with respect to its input states ($\boldsymbol{q}, \boldsymbol{p}$). This gradient can then be compared to the temporal derivative of the training-data states to yield the cost function $(4)$. In order to not have to deal with numeric differentiation, there are differentiable ODE solvers that yield analytical derivatives such as [torchdiffeq](https://github.com/rtqichen/torchdiffeq). 
 
 ```math
 \mathcal{L}_{\text{HNN}} = \left\| \frac{\partial \mathcal{H}_\theta}{\partial \boldsymbol{p}} - \dot{\boldsymbol{q}} \right\|_2^2 + \left\| \frac{\partial \mathcal{H}_\theta}{\partial \boldsymbol{q}} + \dot{\boldsymbol{p}} \right\|_2^2. \tag{4}
@@ -42,7 +52,7 @@ In order to ensure that $(2)$ i.e. energy conservation is respected, the model i
 
 Since (3) holds for any scalar function, the learned $`\mathcal{H}_\theta`$ is conserved by construction, independent of the training outcome. Training only determines how closely $`\mathcal{H}_\theta`$ resembles the true energy of the system.
 
-The HNN assumes a closed system and therefore cannot represent energy dissipation or external forces. [ref 2][2] address this by embedding the port-Hamiltonian formulation instead:
+The previous HNN assumes a closed system and therefore cannot represent energy dissipation or external forces. [Ref 2][2] address this by embedding the port-Hamiltonian formulation instead:
 
 ```math
 \begin{bmatrix} \dot{\boldsymbol{q}} \\ \dot{\boldsymbol{p}} \end{bmatrix} =
@@ -63,6 +73,29 @@ i.e. damping can only remove energy, while the force injects or extracts power. 
 \mathcal{L}_{\text{pHNN}} = \left\| \hat{\dot{\boldsymbol{q}}} - \dot{\boldsymbol{q}} \right\|_2^2 + \left\| \hat{\dot{\boldsymbol{p}}} - \dot{\boldsymbol{p}} \right\|_2^2 + \lambda_F \left\| \boldsymbol{F}_{\theta_2} \right\|_1 + \lambda_N \left\| \boldsymbol{N}_{\theta_3} \right\|_1. \tag{7}
 ```
 
+
+
+## Dissipative Symplectic ODE-Network
+
+The previous pHNN formulation assumes an unknown time dependent external force acting on the system  and only allows for scalar damping to be learned. In [ref 6][6], pHNN is expanded to allow for a damping matrix and crucially constant known external forces to be applied (DSODEN). This results in the following port-Hamiltonian formulation
+
+```math
+\begin{bmatrix} \dot{q} \\ \dot{p} \end{bmatrix}
+=
+\left(
+\begin{bmatrix} 0 & I \\ -I & 0 \end{bmatrix}
+- D_{\theta}(q)
+\right)
+\begin{bmatrix} \dfrac{\partial H_{\theta}}{\partial q} \\[6pt] \dfrac{\partial H_{\theta}}{\partial p} \end{bmatrix}
++
+\begin{bmatrix} 0 \\ g(q)_{\theta} \end{bmatrix} u
+
+\tag{8}
+
+```
+
+where $g(q)_\theta$ represents the input matrix and the subindex $()_\theta$ denotes that the matrix is learned by a NN. Still $H$ is as defined in $(1)$. 
+
 ## Scope of this project
 
 This project aims to do system identification using a pHNN following [ref 2][2] and then try to improve on that baseline by experimenting with different network architectures. If the progress of the project admits, it would also be interesting to try to incorporate known forcing terms into that formulation to try to use it as a simple controller. Furthermore, degradation of the performance for different levels of "measurement" noise could be investigated, though no reference numbers for that exist in [ref 2][2].
@@ -77,16 +110,17 @@ As the phenomena that the pHNN wants to recover can often be described by simple
 
 ## Work Breakdown
 
-| Task                               | Content                                                      | Estimate |
-| ---------------------------------- | ------------------------------------------------------------ | -------- |
-| Literature review & proposal       | Reading HNN / pHNN papers, writing this proposal             | 5 h      |
-| Dataset collection                 | Implementing the forced/damped mass-spring and Duffing systems, generating trajectories and time derivatives with an ODE solver, adding measurement noise, train/test splits | 5 h      |
-| Designing and building the network | Implementing HNN and pHNN                                    | 10 h     |
-| Training and fine-tuning           | Reproducing the pHNN baseline results, experimenting with architecture changes, evaluation of state/energy rollout error, noise robustness study | 4 h      |
-| Building an application            | Small demo showing rollouts, learned force and damping, and energy over time compared to ground truth | 10 h     |
-| Writing the final report           | Method, experiments, results, discussion                     | 12 h     |
-| Preparing the presentation         | Slides and rehearsal                                         | 3 h      |
-| **Total**                          |                                                              | **49 h** |
+| Task                                                  | Content                                                      | Estimate |
+| ----------------------------------------------------- | ------------------------------------------------------------ | -------- |
+| Literature review & proposal                          | Reading HNN / pHNN papers, writing this proposal             | 5 h      |
+| Ponder if its a good idea to expand the project scope | excitement about papers and interesting topic, doubting myself | 1 h      |
+| Dataset collection                                    | Implementing the forced/damped mass-spring and Duffing systems, generating trajectories and time derivatives with an ODE solver, adding measurement noise, train/test splits | 5 h      |
+| Designing and building the network                    | Implementing HNN and pHNN                                    | 10 h     |
+| Training and fine-tuning                              | Reproducing the pHNN baseline results, experimenting with architecture changes, evaluation of state/energy rollout error, noise robustness study | 4 h      |
+| Building an application                               | Small demo showing rollouts, learned force and damping, and energy over time compared to ground truth | 10 h     |
+| Writing the final report                              | Method, experiments, results, discussion                     | 12 h     |
+| Preparing the presentation                            | Slides and rehearsal                                         | 3 h      |
+| **Total**                                             |                                                              | **50 h** |
 
 Incorporating known forcing terms for control is a stretch goal and is not included in this estimate.
 
