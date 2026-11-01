@@ -1,8 +1,14 @@
 # Applied Deep Learning Project WS 2026
 
+## Modifications since Deadline 1:
+
+I've expanded the scope of the Project such that the final goal is implementing an energy shaping controller using the "Dissipative SymODE-Network" framework as introduced in [ref 6][6]. 
+
 ## Project Outline
 
-For this "Bring your own method" type project, i want to investigate Port-Hamiltonian Neural Networks (pHNN) as introduced in [ref 1][1] (HNN) and extended to be able to capture damping and forcing as well in [ref 2][2] (pHNN). 
+For this "Bring your own method" type project, i want to investigate Port-Hamiltonian Neural Networks (pHNN) applied as energy shaping controllers.
+
+ Hamiltonian Neural Networks (HNN) were introduced in [ref 1][1] and extended to be able to capture damping and forcing as well in [ref 2][2] (pHNN). Generally, if one knows the connection between applied forces and system-response, it can be used to control said system i.e. bring it to a desired state. So the pHNN formulation was adapted to incorporate known external forces into the formulation for undampened systems in [ref 5][5] and further refined to also include damping in [ref 6][6]. Crucially, [ref 5][5] points out how modifying (shaping) the Hamiltonian can be used to synthesize an energy-shaping controller and [ref 6][6] also points it out, but it is not implemented for the framework from [ref 6][6]. 
 
 ### Motivation for Port-Hamilton Neural Networks
 
@@ -61,6 +67,10 @@ i.e. damping can only remove energy, while the force injects or extracts power. 
 
 This project aims to do system identification using a pHNN following [ref 2][2] and then try to improve on that baseline by experimenting with different network architectures. If the progress of the project admits, it would also be interesting to try to incorporate known forcing terms into that formulation to try to use it as a simple controller. Furthermore, degradation of the performance for different levels of "measurement" noise could be investigated, though no reference numbers for that exist in [ref 2][2].
 
+## Scope of this project 2
+
+I want to slightly expand the scope of this project to be a bit more "thrilling". By that i mean actually trying to implement an energy shaping controller to control simple simulated systems. But still the expanded scope builds on the initial scope and expands to Hamiltonian modeling as in [ref 1,2,3][1,2,3] by trying to determine additional terms in the Hamiltonian to shape it in the desired way.
+
 ### Dataset
 
 As the phenomena that the pHNN wants to recover can often be described by simple equations, generating the data from simulations is a commonly used and very practical approach. In systems where energy is preserved, it is likely that oscillations occur, so driven, dampened oscillators lend themselves very well to demonstrating the capabilities of the method. Canonical examples of this are forced and dampened mass-spring systems and Duffing oscillators, which are both used for benchmarking in [ref 2][2]. Because both oscillators can be represented as Ordinary Differential Equations (ODEs), exact solutions can be determined through standard methods. Finally, sampling and possibly perturbing the signal with noise yields input ($x$) and output ($\dot{x}$) data for the Machine Learning (ML) problem.
@@ -90,7 +100,12 @@ Incorporating known forcing terms for control is a stretch goal and is not inclu
 
 4.   Karniadakis et al.: [Physics-informed machine learning](https://www.nature.com/articles/s42254-021-00314-5), Nature Reviews Physics 2021 
 
+5.   Zhong et al.:[Symplectic ODE-Net: Learning Hamiltonian Dynamics with Control](https://arxiv.org/abs/1909.12077), Published as a Conference Paper at ICLR 2020
+
+6.   Zhong et al.: [Dissipative SymODEN: Encoding Hamiltonian Dynamics with Dissipation and Control into Deep Learning](http://arxiv.org/abs/2002.08860), Published at ICLR 2020
+
      [1]: https://arxiv.org/abs/1906.01563
      [2]: https://arxiv.org/abs/2107.08024
      [3]: https://arxiv.org/abs/2401.09520
      [4]: https://www.nature.com/articles/s42254-021-00314-5
+     [5]: https://arxiv.org/abs/1909.12077
