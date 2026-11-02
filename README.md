@@ -22,7 +22,7 @@ As mentioned before, Hamiltonian mechanics describe systems not though forces, a
 H(\mathbf{q}, \mathbf{p}) = \frac{1}{2}\, \mathbf{p}^{\top} \mathbf{M}^{-1}(\mathbf{q})\, \mathbf{p} + V(\mathbf{q})\tag{1}
 ```
 
-where $\mathbf{M}(\mathbf{q})$ (TODO: why is this a function of q? ) is the mass matrix and $V(\mathbf{q})$ is the potential energy of the system. So by considering $p = mv$ we can translate the formulation to Newtonian mechanics to get $H(x,\dot{x}) = \frac{1}{2} m \dot{x}^2 + E_{pot}(x)$ . 
+where $\mathbf{M}(\mathbf{q})$ (TODO: why is this a function of q? ) is the mass matrix and $V(\mathbf{q})$ is the potential energy of the system. By considering $p = mv$ we can translate the formulation to Newtonian mechanics to get $H(x,\dot{x}) = \frac{1}{2} m \dot{x}^2 + E_{pot}(x)$ .  So we get that $\mathbf{q} = x$ and $\mathbf{p} = \mathbf{M} \dot{x}$. 
 
 ### pHNN Formulation
 
@@ -44,7 +44,7 @@ From (2) we can see that moving in the direction $\boldsymbol{S}_{\mathcal{H}} =
 \frac{d\mathcal{H}}{dt} = \frac{\partial \mathcal{H}}{\partial \boldsymbol{q}}^{\top}\dot{\boldsymbol{q}} + \frac{\partial \mathcal{H}}{\partial \boldsymbol{p}}^{\top}\dot{\boldsymbol{p}} = \frac{\partial \mathcal{H}}{\partial \boldsymbol{q}}^{\top}\frac{\partial \mathcal{H}}{\partial \boldsymbol{p}} - \frac{\partial \mathcal{H}}{\partial \boldsymbol{p}}^{\top}\frac{\partial \mathcal{H}}{\partial \boldsymbol{q}} = 0. \tag{3}
 ```
 
-Generally, in order to ensure that $(2)$ i.e. energy conservation is respected, the model is trained to output a single scalar $`\mathcal{H}_\theta(\boldsymbol{q}, \boldsymbol{p})`$ which is then differentiated using the Autograd method with respect to its input states ($\boldsymbol{q}, \boldsymbol{p}$). This gradient can then be compared to the temporal derivative of the training-data states to yield the cost function $(4)$. In order to not have to deal with numeric differentiation, there are differentiable ODE solvers that yield analytical derivatives such as [torchdiffeq](https://github.com/rtqichen/torchdiffeq). 
+Generally, in order to ensure that $(2)$ i.e. energy conservation is respected, the model is trained to output a single scalar $`\mathcal{H}_\theta(\boldsymbol{q}, \boldsymbol{p})`$ which is then differentiated using the Autograd method with respect to its input states ($\boldsymbol{q}, \boldsymbol{p}$). This gradient can then be compared to the temporal derivative of the training-data states to yield the cost function $(4)$. 
 
 ```math
 \mathcal{L}_{\text{HNN}} = \left\| \frac{\partial \mathcal{H}_\theta}{\partial \boldsymbol{p}} - \dot{\boldsymbol{q}} \right\|_2^2 + \left\| \frac{\partial \mathcal{H}_\theta}{\partial \boldsymbol{q}} + \dot{\boldsymbol{p}} \right\|_2^2. \tag{4}
@@ -75,7 +75,7 @@ i.e. damping can only remove energy, while the force injects or extracts power. 
 
 
 
-## Dissipative Symplectic ODE-Network
+### Dissipative Symplectic ODE-Network 
 
 The previous pHNN formulation assumes an unknown time dependent external force acting on the system  and only allows for scalar damping to be learned. In [ref 6][6], pHNN is expanded to allow for a damping matrix and crucially constant known external forces to be applied (DSODEN). This results in the following port-Hamiltonian formulation
 
@@ -89,12 +89,50 @@ The previous pHNN formulation assumes an unknown time dependent external force a
 \begin{bmatrix} \dfrac{\partial H_{\theta}}{\partial q} \\[6pt] \dfrac{\partial H_{\theta}}{\partial p} \end{bmatrix}
 +
 \begin{bmatrix} 0 \\ g(q)_{\theta} \end{bmatrix} u
-
+= f(\mathbf{q},\mathbf{p},\mathbf{u})_\theta
 \tag{8}
 
 ```
 
-where $g(q)_\theta$ represents the input matrix and the subindex $()_\theta$ denotes that the matrix is learned by a NN. Still $H$ is as defined in $(1)$. 
+where $g(q)_\theta$ represents the input matrix and the subindex $()_\theta$ denotes that the matrix is learned by a NN. Still $H$ is as defined in $(1)$.  This network is interpreted as an approximation to the right-hand side (RHS) of ODE system that governs the behavior of the system. As with all ODEs, integrating $(8)$ yields the trajectories of the states. But now, instead of constructing a loss function like $(4)$, involving the derivatives of the Hamiltonian and an approximation of the derivatives of the observed states, we integrate $f(\mathbf{q},\mathbf{p},\mathbf{u})_\theta$ over $\tau$ timesteps to get $\hat{\mathbf{X}}_\theta$ and compare it to the observation data $\mathbf{X}$ in the loss function 
+
+```math
+L_\tau = ||\mathbf{X}_\theta-\hat{\mathbf{X}}||^2_2 \tag{9}
+```
+
+Looking at our loss function $(9)$, we can see that it only depends on our network $(8)$ through the solver used to evolve the trajectories. Therefore the solver needs to be differentiable. Luckily any e.g RK4 solver fulfills that.
+
+### Example: Mass-Spring System
+
+Consider a mass-spring system described by the second order ODE
+
+```math
+m\ddot{x} = -kx -c\dot{x} + F_{external}
+```
+
+which can be turned into a corresponding first order system by defining $v_1 = x$ and $v_2 = \dot{x}$, yielding
+
+```math
+\begin{bmatrix}
+\dot{v_1} \\ \dot{v_2}
+\end{bmatrix}
+= \begin{bmatrix}
+v_2 \\
+\frac{1}{m}(-kv_1 - cv_2 + F_{ext})
+\end{bmatrix}
+```
+
+We can write this as:
+
+```math
+f(\mathbf{q},\mathbf{p},\mathbf{u}) = \begin{bmatrix}
+\mathbf{p}/m \\
+- k \mathbf{q} - c\mathbf{p} /m + u 
+\end{bmatrix}
+```
+
+So we see that our network in $(8)$ approximates the RHS of our first order system. 
+
 
 ## Scope of this project
 
