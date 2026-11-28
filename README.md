@@ -8,11 +8,11 @@ I've expanded the scope of the Project such that the final goal is implementing 
 
 For this "Bring your own method" type project, i want to investigate Port-Hamiltonian Neural Networks (pHNN) applied as energy shaping controllers.
 
- Hamiltonian Neural Networks (HNN) were introduced in [ref 1][1] and extended to be able to capture damping and forcing as well in [ref 2][2] (pHNN). Generally, if one knows the connection between applied forces and system-response, it can be used to control said system i.e. bring it to a desired state. So the pHNN formulation was adapted to incorporate known external forces into the formulation for undampened systems in [ref 5][5] and further refined to also include damping in [ref 6][6]. Crucially, [ref 5][5] points out how modifying (shaping) the Hamiltonian can be used to synthesize an energy-shaping controller and [ref 6][6] also points it out, but it is not implemented for the framework from [ref 6][6]. 
+Hamiltonian Neural Networks (HNN) were introduced in [ref 1][] and extended to be able to capture damping and forcing as well in [ref 2][] (pHNN). Generally, if one knows the connection between applied forces and system-response, it can be used to control said system i.e. bring it to a desired state. So the pHNN formulation was adapted to incorporate known external forces into the formulation for undampened systems in [ref 5][] and further refined to also include damping in [ref 6][]. Crucially, [ref 5][] points out how modifying (shaping) the Hamiltonian can be used to synthesize an energy-shaping controller and [ref 6][6] also points it out, but it is not implemented for the framework from [ref 6][6]. 
 
 ### Motivation for the Topic
 
-Many advanced control algorithms, like Model Predictive Control, rely heavily on an accurate state model of the system that is to be controlled. Historically, the modeling required careful parameter determination, which often requires substantial efforts, like experiments in wind tunnels. While generic black-box neural networks (NN) are a promising approach to predicting system dynamics directly from the data, they don't provide any physical guarantees. As a consequence of this, huge amounts of data are required to get to an acceptable level of adherence to the physical laws, which still doesn't necessarily generalize well to unseen regions in state-space. This is a problem that physics-informed neuronal networks (PINN) try to solve through various mechanisms ([ref 4][4]). Often, the sought-after guarantees, come in the form of conservation laws like energy conservation for a closed system. Generally, this conserved quantity is characterized by the Hamiltonian, which is the total energy in the system as a function of the state. One approach making use of this concept is Hamiltonian neuronal networks (HNN), which aim to predict the Hamiltonian for a given state. While more generic PINN approaches would, e.g evaluate the loss with regard to how accurately the Hamiltonian is adhered to, HNNs conserve energy exactly by construction. As opposed to this, conventional black-box NN approaches would just fit the NN to the datapoints without any consideration of energy preservation. The HNN framework has been extended to port-hamiltonian NNs (pHNN) which make it possible to also capture energy dissipation and unknown time-dependent control forces. More current research is concerned with incorporating known forcing terms into the formulation ([ref 3][3]), which is a crucial stepping stone for utilizing the inverse model as a controller.
+Many advanced control algorithms, like Model Predictive Control, rely heavily on an accurate state model of the system that is to be controlled. Historically, the modeling required careful parameter determination, e.g through extensive experiments for example in wind tunnels. While generic black-box neural networks (NN) are a promising approach to predicting system dynamics directly from the data, they don't provide any physical guarantees. As a consequence of this, huge amounts of data are required to get to an acceptable level of adherence to the physical laws, which still doesn't necessarily generalize well to unseen regions in state-space. This is a problem that physics-informed neuronal networks (PINN) try to solve through various mechanisms ([ref 4][4]). Often, the sought-after guarantees, come in the form of conservation laws like energy conservation for a closed system. Generally, this conserved quantity is characterized by the Hamiltonian, which is the total energy in the system as a function of the state. One approach making use of this concept is Hamiltonian neuronal networks (HNN). More generic PINN approaches would, e.g evaluate the loss with regard to how accurately the Hamilton is adhered to i.e. energy is preserved, but this only yields a soft constraint on energy preservation. HNNs on the other hand, make creative use of backpropagation (see below) to guarantee that the energy in the system is conserved. The HNN framework has been extended to port-hamiltonian NNs (pHNN) which make it possible to also capture energy dissipation and unknown time-dependent control forces. More current research is concerned with incorporating known forcing terms into the formulation ([ref 3][3]), which is a crucial stepping stone for utilizing the inverse model as a controller.
 
 ### Hamiltonian Mechanics
 
@@ -67,13 +67,11 @@ where $\boldsymbol{N} \succeq 0$ models damping and $\boldsymbol{F}(t)$ an exter
 \frac{d\mathcal{H}}{dt} = -\frac{\partial \mathcal{H}}{\partial \boldsymbol{p}}^{\top} \boldsymbol{N} \frac{\partial \mathcal{H}}{\partial \boldsymbol{p}} + \frac{\partial \mathcal{H}}{\partial \boldsymbol{p}}^{\top} \boldsymbol{F}(t) \tag{6}
 ```
 
-i.e. damping can only remove energy, while the force injects or extracts power. The loss extends (4) by $`L_1`$ penalties on force and damping, which discourage the network from attributing dynamics to spurious forcing or damping terms:
+i.e. damping can only remove energy, while the force injects or extracts power. The loss extends (4) by $`L_1`$ penalties on force and damping, which discourages the network from attributing dynamics to spurious forcing or damping terms:
 
 ```math
 \mathcal{L}_{\text{pHNN}} = \left\| \hat{\dot{\boldsymbol{q}}} - \dot{\boldsymbol{q}} \right\|_2^2 + \left\| \hat{\dot{\boldsymbol{p}}} - \dot{\boldsymbol{p}} \right\|_2^2 + \lambda_F \left\| \boldsymbol{F}_{\theta_2} \right\|_1 + \lambda_N \left\| \boldsymbol{N}_{\theta_3} \right\|_1. \tag{7}
 ```
-
-
 
 ### Dissipative Symplectic ODE-Network 
 
@@ -94,13 +92,25 @@ The previous pHNN formulation assumes an unknown time dependent external force a
 
 ```
 
-where $g(q)_\theta$ represents the input matrix and the subindex $()_\theta$ denotes that the matrix is learned by a NN. Still $H$ is as defined in $(1)$.  This network is interpreted as an approximation to the right-hand side (RHS) of ODE system that governs the behavior of the system. As with all ODEs, integrating $(8)$ yields the trajectories of the states. But now, instead of constructing a loss function like $(4)$, involving the derivatives of the Hamiltonian and an approximation of the derivatives of the observed states, we integrate $f(\mathbf{q},\mathbf{p},\mathbf{u})_\theta$ over $\tau$ timesteps to get $\hat{\mathbf{X}}_\theta$ and compare it to the observation data $\mathbf{X}$ in the loss function 
+where $g(q)_\theta$ represents the input matrix and the subindex $()_\theta$ denotes that the matrix is learned by a NN. The Hamiltonian is defined as 
+
+```math
+H(\mathbf{q}, \mathbf{p}) = \frac{1}{2}\, \mathbf{p}^{\top} \mathbf{M}_\theta^{-1}(\mathbf{q})\, \mathbf{p} + V(\mathbf{q})_\theta\tag{1}
+```
+
+Where M is positive definite
+
+ This network is interpreted as an approximation to the right-hand side (RHS) of ODE system that governs the behavior of the system. As with all ODEs, integrating $(8)$ yields the trajectories of the states. But now, instead of constructing a loss function like $(4)$, involving the derivatives of the Hamiltonian and an approximation of the derivatives of the observed states, we integrate $f(\mathbf{q},\mathbf{p},\mathbf{u})_\theta$ over $\tau$ timesteps to get $\hat{\mathbf{X}}_\theta$ and compare it to the observation data $\mathbf{X}$ in the loss function 
 
 ```math
 L_\tau = ||\mathbf{X}_\theta-\hat{\mathbf{X}}||^2_2 \tag{9}
 ```
 
-Looking at our loss function $(9)$, we can see that it only depends on our network $(8)$ through the solver used to evolve the trajectories. Therefore the solver needs to be differentiable. Luckily any e.g RK4 solver fulfills that.
+Looking at our loss function $(9)$, we can see that it only depends on our network $(8)$ through the solver used to evolve the trajectories (this is sometimes called "unrolling" the trajectory in the literature). Therefore the solver needs to be differentiable. Luckily any e.g RK4 solver fulfills that.
+
+### Data Structure
+
+
 
 ### Example: Mass-Spring System
 
@@ -182,3 +192,4 @@ Incorporating known forcing terms for control is a stretch goal and is not inclu
      [4]: https://www.nature.com/articles/s42254-021-00314-5
      [5]: https://arxiv.org/abs/1909.12077
      [6]: https://arxiv.org/abs/2002.08860
+     [ref 6]: 
