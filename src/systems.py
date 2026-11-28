@@ -5,9 +5,9 @@ import numpy as np
 #### DRIVEN MASS SPRING ####
 
 
-def driven_mass_spring(t, y, c_force, c_mass, c_spring, c_damping, c_ang):
+def driven_mass_spring(t,y,c_force, c_mass, c_spring, c_damping):
     v1, v2 = y
-    F_ext = -c_force
+    F_ext = c_force
     v1_dot = v2
     v2_dot = (-v1 * c_spring - v2 * c_damping + F_ext) / c_mass
     return [v1_dot, v2_dot]
@@ -21,10 +21,15 @@ def sample_init_condition_dms(r_min, r_max, seed=None):
     if seed != None:
         np.random.seed(seed)
     r = np.random.uniform(r_min, r_max)
-    p = np.float64(np.random.uniform(0, r))
-    q = np.sqrt(r**2 - p**2)
-    return [p, q]
+    phi = np.random.uniform(0, 2*np.pi)
+    p = r*np.sin(phi)
+    q = r*np.cos(phi)
+    return [q, p]
 
+def sample_forcing(f_min: float, f_max:float, seed=None):
+    if seed != None:
+        np.random.seed(seed)
+    return np.random.uniform(f_min,f_max)
 
 def test_sampling():
     NUM_SAMPLES = 20

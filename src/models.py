@@ -1,3 +1,3 @@
 import pickle
-import pytorch as torch
+import torch
 

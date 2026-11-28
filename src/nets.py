@@ -1,108 +1,91 @@
-import pytorch.nn as nn
-import pytorch as torch
+import torch
+import torch.nn as nn
 import spdlayers
 
-
-class PSDMatrix(nn.Module):
-    """
-    This network approximates positive semi-definite matrices (row-major format).
-    To ensure that the matrix is positive semi-definite it is implemented as a lower diagonal matrix multiplied by its transpose.
-    TODO: Furthermore, to ensure invertibility and stability in training, we add a small epsilon to the diagonal entries.
-    """
-
-    def __init__(self, num_inputs, num_outputs):
-        super().__init__()
-        self.layers = nn.Sequential(
-            nn.Linear(num_inputs, 30),
-            nn.Sigmoid(),
-            nn.Linear(30, 20),
-            nn.Sigmoid(),
-            nn.Linear(30, 20),
-            nn.Sigmoid(),
-            nn.Linear(20, num_outputs),
-            nn.Sigmoid(),
-        )
-
-    def forward(self, x):
-        logits = self.layers()
-        return logits
+from src import utils
 
 
-class SPDMatrix(nn.Module):
-    """
-    This fully connected NN where the output is a symmetric positive-definite matrix of shape output x output.
-    It is immplemented using the spdlayers package (https://github.com/llnl/spdlayers/tree/main)
-    The output is a matrix of shape dim_outputs x dim_outputs.
-    """
-
-    def __init__(self, dim_inputs: int, dim_outputs: int):
-        super().__init__()
-
-        in_shape = spdlayers.in_shape_from()
-        self.layers = nn.Sequential(
-            nn.Linear(dim_inputs, 30),
-            nn.Sigmoid(),
-            nn.Linear(30, 20),
-            nn.Sigmoid(),
-            nn.Linear(30, 20),
-            nn.Sigmoid(),
-            nn.Linear(20, in_shape),
-            spdlayers.Cholesky(output_shape=dim_outputs,
-                               symmetry='orthotropic',
-                               positive='Exp')
-            nn.Sigmoid(),
-        )
-
-    def forward(self, x):
-        logits = self.layers(x)
-        return logits
-
-def spd(in_shape, out_shape,hidden_shape,depth):
+def spd(in_shape, out_shape, hidden_shape, depth):
     '''
-    Generic network with sigmoid activation and an additional layer to make the output be SPD.
-    !! If depth = 1, hidden_shape = out_shape !!
+    Fully connected NN whose output is a symmetric positive-definite matrix of shape out_shape x out_shape.
+    Implemented using the spdlayers package (https://github.com/llnl/spdlayers/tree/main).
+    depth = number of hidden layers.
     '''
-    in_shape_spd = spdlayers.in_shape_from(out_shape)
-    n = nn.Sequential(nn.Linear(in_shape,hidden_shape),nn.Sigmoid())
-    for _ in range(depth -1):
-        n.append(nn.Linear(in_shape,hidden_shape),nn.Sigmoid())
+    in_shape_spd = spdlayers.in_shape_from(out_shape)  # number of lower-triangular entries
+    n = nn.Sequential(nn.Linear(in_shape, hidden_shape), nn.Sigmoid())
+    for _ in range(depth - 1):
+        n.append(nn.Linear(hidden_shape, hidden_shape))
+        n.append(nn.Sigmoid())
+    n.append(nn.Linear(hidden_shape, in_shape_spd))
 
     n.append(spdlayers.Cholesky(output_shape=out_shape,
-            symmetry='orthotropic',
-            positive='Exp'),nn.Sigmoid())
+                                symmetry='anisotropic',  # general SPD matrix
+                                positive='Exp'))
     return n
 
 
-def mlp(in_shape, out_shape,hidden_shape,depth):
+def mlp(in_shape, out_shape, hidden_shape, depth):
     '''
-    Generic network with sigmoid activation.
-    !! If depth = 1, hidden_shape = out_shape !!
+    Generic network with sigmoid activation. depth = number of hidden layers.
     '''
-    n = nn.Sequential(nn.Linear(in_shape,hidden_shape),nn.Sigmoid())
-    for _ in range(depth -1):
-        n.append(nn.Linear(in_shape,hidden_shape),nn.Sigmoid())
+    n = nn.Sequential(nn.Linear(in_shape, hidden_shape), nn.Sigmoid())
+    for _ in range(depth - 1):
+        n.append(nn.Linear(hidden_shape, hidden_shape))
+        n.append(nn.Sigmoid())
+    n.append(nn.Linear(hidden_shape, out_shape))
     return n
+
+
+class Baseline(nn.Module):
+    """
+    Black-box neural ODE: an MLP approximates the RHS f(x, u) and is unrolled with RK4.
+    """
+    def __init__(self, width, depth, horizon, stepsize, dim_state=2, dim_u=1):
+        super().__init__()
+        self.net = mlp(dim_state + dim_u, dim_state, width, depth)
+        self.horizon = horizon
+        self.unroll_stepsize = stepsize
+
+    def rhs(self, x, u):
+        return self.net(torch.cat([x, u], dim=-1))
+
+    def forward(self, x0, u):
+        """
+        x0: (batchsize, dim_state) initial states, u: (batchsize, dim_u) constant input.
+        Returns the predicted trajectory of shape (horizon + 1, batchsize, dim_state), including x0.
+        """
+        xs = [x0]
+        for _ in range(self.horizon):
+            xs.append(utils.rk4(self.rhs, xs[-1], self.unroll_stepsize, u))
+        return torch.stack(xs)
+
+    def loss(self, x):
+        raise NotImplementedError
 
 
 class pHNN(nn.Module):
     """
-    Port Hamiltonian neuronal network composed of multiple networks 
+    Port Hamiltonian neural network composed of multiple networks. not at all working atm.
     """
     def __init__(self, dim_inputs: int, dim_outputs: int):
         super().__init__()
-        self.M_inv_net = spd(1,1,1,1)   # inverse of the mass matrix
-        self.D_net = spd(1,1,1,1)       # damping/energy-dissipation term
-        self.V_net = mlp(1,1,1,1)       # potential energy in the Hamiltonian
-        self.g_net = mlp(1,1,1,1)       # input matrix
-        self.register_buffer("J", torch.tensor([0., 1.],[-1.,0.])) # symplectic matrix
-    
+        self.M_inv_net = spd(dim_inputs, dim_outputs, 10, 2)   # inverse of the mass matrix
+        self.D_net = spd(dim_inputs, dim_outputs, 10, 2)       # damping/energy-dissipation term
+        self.V_net = mlp(dim_inputs, dim_outputs, 10, 2)       # potential energy in the Hamiltonian
+        self.g_net = mlp(dim_inputs, dim_outputs, 10, 2)       # input matrix
+        self.register_buffer("J", torch.tensor([[0., 1.], [-1., 0.]]))  # symplectic matrix
 
-    def forward(self,x):
-        q, p = x[:, :1], x[:, 1:] # slice input data while keeping dimensions correct
+    def forward(self, x, u):
+        q, p = x[:, :1], x[:, 1:]  # slice input data while keeping dimensions correct
+        H = self.hamiltonian(x)
+        H.backward()
+        dH = torch.tensor([p.grad()], [q.grad()])
+        G = torch.tensor([0], [self.g_net(q)])
+        return (self.J - self.D_net(q)) @ dH + G * u
 
-        return
-    
-    
+    def loss(self, x):
+        raise NotImplementedError
+
     def hamiltonian(self, x):
         q, p = x[:, :1], x[:, 1:]
         minv = nn.functional.softplus(self.M_inv_net(q))
