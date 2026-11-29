@@ -31,7 +31,7 @@ def mlp(in_shape, out_shape, hidden_shape, depth):
     n = nn.Sequential(nn.Linear(in_shape, hidden_shape), nn.Sigmoid())
     for _ in range(depth - 1):
         n.append(nn.Linear(hidden_shape, hidden_shape))
-        n.append(nn.Sigmoid())
+        n.append(nn.Sigmoid())https://docs.pytorch.org/docs/2.14/generated/torch.col_indices_copy.html
     n.append(nn.Linear(hidden_shape, out_shape))
     return n
 
@@ -47,6 +47,8 @@ class Baseline(nn.Module):
         self.unroll_stepsize = stepsize
 
     def rhs(self, x, u):
+        # cat(..., dim=-1) glues thes data together along the last dimension
+        # -> (batchsize, (q,p,u))
         return self.net(torch.cat([x, u], dim=-1))
 
     def forward(self, x0, u):
@@ -57,10 +59,9 @@ class Baseline(nn.Module):
         xs = [x0]
         for _ in range(self.horizon):
             xs.append(utils.rk4(self.rhs, xs[-1], self.unroll_stepsize, u))
-        return torch.stack(xs)
+        return torch.stack(xs,dim = 0)
 
-    def loss(self, x):
-        raise NotImplementedError
+
 
 
 class pHNN(nn.Module):

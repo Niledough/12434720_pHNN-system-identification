@@ -37,3 +37,5 @@ def plot_trajectory(datapoint: dict):
     plt.legend(["q", "p"])
     plt.title(datapoint["meta"]["system"])
     plt.show()
+
+def 

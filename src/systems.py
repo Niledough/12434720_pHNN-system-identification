@@ -28,7 +28,7 @@ def sample_init_condition_dms(r_min, r_max, seed=None):
 
 def sample_forcing(f_min: float, f_max:float, seed=None):
     if seed != None:
-        np.random.seed(seed)
+        np.random.seed(seed + 10)
     return np.random.uniform(f_min,f_max)
 
 def test_sampling():
