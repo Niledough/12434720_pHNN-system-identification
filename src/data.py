@@ -6,7 +6,7 @@ import scipy.integrate as integ
 import matplotlib.pyplot as plt
 from collections.abc import Callable
 import copy
-import src.systems as systems
+from src import systems
 from torch.utils.data import Dataset
 
 
@@ -99,12 +99,12 @@ class SystemDataset(Dataset):
         - y is the state unrolled over the horizon
         """
         self.windows = []
+        self.us = []
         self.horizon = horizon
         for t in trajectories:
-            X = torch.tensor(t["states"],dtype=torch.float32)
+            X = torch.tensor(t["states"],dtype=torch.float32).T
             u = torch.tensor(t["u"],dtype=torch.float32)
-            assert len(u) == len(X), "states and forcing need to have the same number of elements"
-            for i in range(len(u)-horizon):
+            for i in range(len(X)-horizon):
                 self.windows.append(X[i:i+horizon +1])
                 self.us.append(u)
 
@@ -112,5 +112,5 @@ class SystemDataset(Dataset):
         return len(self.windows)
     
     def __getitem__(self, i):
-        target = torch.as_tensor(self.windows[i])
+        target = self.windows[i]
         return target[0], torch.as_tensor(self.us[i]), target

@@ -31,7 +31,7 @@ def mlp(in_shape, out_shape, hidden_shape, depth):
     n = nn.Sequential(nn.Linear(in_shape, hidden_shape), nn.Sigmoid())
     for _ in range(depth - 1):
         n.append(nn.Linear(hidden_shape, hidden_shape))
-        n.append(nn.Sigmoid())https://docs.pytorch.org/docs/2.14/generated/torch.col_indices_copy.html
+        n.append(nn.Sigmoid())   
     n.append(nn.Linear(hidden_shape, out_shape))
     return n
 
@@ -54,12 +54,13 @@ class Baseline(nn.Module):
     def forward(self, x0, u):
         """
         x0: (batchsize, dim_state) initial states, u: (batchsize, dim_u) constant input.
-        Returns the predicted trajectory of shape (horizon + 1, batchsize, dim_state), including x0.
+        Returns the predicted trajectory of shape (batchsize,horizon+1, dim_state), including x0.
+        The shape needs to be like that because the DataLoader always stacks along a new first axis.
         """
         xs = [x0]
         for _ in range(self.horizon):
             xs.append(utils.rk4(self.rhs, xs[-1], self.unroll_stepsize, u))
-        return torch.stack(xs,dim = 0)
+        return torch.stack(xs,dim = 1)
 
 
 

@@ -38,4 +38,3 @@ def plot_trajectory(datapoint: dict):
     plt.title(datapoint["meta"]["system"])
     plt.show()
 
-def 
