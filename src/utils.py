@@ -7,9 +7,10 @@ import torch
 
 import matplotlib.pyplot as plt
 
-# Resolve the data folder relative to this file, so it works from any working directory.
+# Resolve the data and runs folder relative to this file, so it works from any working directory.
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
-
+RUNS_DIR = Path(__file__).resolve().parent.parent / "runs"
+PLOT_DIR = Path(__file__).resolve().parent.parent / "plots"
 
 def rk4(rhs: Callable, x, dt, *args):
     """
@@ -22,14 +23,10 @@ def rk4(rhs: Callable, x, dt, *args):
     k4 = rhs(x + dt * k3, *args)
     return x + dt * (k1 + 2 * k2 + 2 * k3 + k4) / 6
 
-
-def load_dataset(name: str):
-    """
-    Load the list of trajectory dicts written by system.generate_dataset in datagenerator.ipynb.
-    """
-    with open(DATA_DIR / f"{name}.pkl", "rb") as file:
-        return pickle.load(file)
-
+def save_plot(datapoint:dict, keyword: str):
+    name = datapoint["meta"]["system"]
+    plt.savefig(f"{PLOT_DIR}/{name}_{keyword}.png")
+    return
 
 def plot_trajectory(datapoint: dict):
     t = datapoint["t"]
@@ -49,15 +46,14 @@ def plot_phase(datapoint: dict, datalabel=None):
     plt.title(datapoint["meta"]["system"])
     plt.gca().set_aspect("equal")
 
-def plot_hamiltonian(datapoint: dict, system):
+def plot_hamiltonian(datapoint: dict, system, datalabel=None):
     t = datapoint["t"]
     q, p = datapoint["states"]
-    plt.plot(t, q, t, p)
+    ham = system.hamiltonian(q,p)
+    plt.plot(t, ham,label=datalabel)
     plt.xlabel("t")
     plt.grid()
-    plt.legend(["q", "p"])
-    plt.title(datapoint["meta"]["system"])
-
+    plt.title("Hamiltonian")
 
 def unroll_model(model, datapoint: dict,additional_steps=0) -> dict:
 
@@ -91,5 +87,5 @@ def unroll_model(model, datapoint: dict,additional_steps=0) -> dict:
         "states": [q, p],
         "u": datapoint["u"],
         "t":t,
-        "meta": {**datapoint["meta"], "system": f'{datapoint["meta"]["system"]} (model)'},
+        "meta": {**datapoint["meta"], "system": f'{datapoint["meta"]["system"]}'},
     }
