@@ -11,14 +11,27 @@ from torch.utils.data import Dataset
 
 
 class system:
-    def __init__(self,name: str, fun: Callable,init_condition_factory: Callable,force_factory: Callable, init_params: tuple, force_params:tuple,  constants: tuple, timedata: tuple):      
+    def __init__(self,name: str, fun: Callable, hamiltonian: Callable,init_condition_factory: Callable,force_factory: Callable, init_params: tuple, force_params:tuple,  dynamics_params: tuple, timedata: tuple): 
+        """
+        Arguments:
+        - name of the system
+        - function defining the dynamics of the format f(t,y,dynamics_params)
+        - function defining the hamiltonian of the system of the format f(q,p,dynamics_params)
+        - function generating the initial conditions of the format f(init_params)
+        - function generating the forcing of the format f(force_params)
+        - init params
+        - force params
+        - dynamics params
+        - time data of the format (tstart, tend, stepsize)
+        """     
         self.name = name
         self.fun = fun
+        self.ham = hamiltonian
         self.init_condition_factory = init_condition_factory
         self.forcing_factory = force_factory
         self.force_params = force_params
         self.init_params = init_params
-        self.constants = constants
+        self.dynamics_params = dynamics_params
         self.tstart = timedata[0]
         self.tend = timedata[1]
         self.stepsize = timedata[2]
@@ -36,15 +49,15 @@ class system:
     def generate_trajectory(self,seed:int):
         init  = self.init_condition_factory(*self.init_params,seed)
         forcing = self.forcing_factory(*self.force_params,seed)
-        constants = (forcing,) + self.constants 
-        sol = integ.solve_ivp(self.fun,[self.tstart,self.tend],init,t_eval=self.evaluate_at, dense_output=True,args=constants)
+        dynamics_params = (forcing,) + self.dynamics_params 
+        sol = integ.solve_ivp(self.fun,[self.tstart,self.tend],init,t_eval=self.evaluate_at, dense_output=True,args=dynamics_params)
         q,p = sol.y
-        p = self.constants[0] * p
+        p = self.dynamics_params[0] * p
         data = {
             "states": [q,p],
             "u":[forcing,],
             "t":self.evaluate_at,
-            "meta": {"dt": self.stepsize, "system": self.name, "params": self.constants, "seed": seed},
+            "meta": {"dt": self.stepsize, "system": self.name, "params": self.dynamics_params, "seed": seed},
         }
         return data
     
@@ -102,7 +115,7 @@ class SystemDataset(Dataset):
         self.us = []
         self.horizon = horizon
         for t in trajectories:
-            X = torch.tensor(t["states"],dtype=torch.float32).T
+            X = torch.tensor(t["states"],dtype=torch.float32).T 
             u = torch.tensor(t["u"],dtype=torch.float32)
             for i in range(len(X)-horizon):
                 self.windows.append(X[i:i+horizon +1])

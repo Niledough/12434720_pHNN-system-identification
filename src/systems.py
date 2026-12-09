@@ -1,10 +1,36 @@
 # File containing all system specific methods
 
 import numpy as np
+from abc import ABC, abstractmethod
+
+class System(ABC)
+    name: str
+
+    @abstractmethod
+    def dynamics(self,t,y,u):
+        pass
+
+    @abstractmethod
+    def hamiltionan(self, q,p):
+        pass
+
+    @abstractmethod
+    def sample_initconditions(self, range)
+        pass
+
+    @abstractmethod
+    def sample_forcing(self,range)
+        pass
+
+
+
 
 #### DRIVEN MASS SPRING ####
 
+class dms(System)
 
+
+# TODO: move all methods belonging to one system into a classes and abstract class
 def driven_mass_spring(t,y,c_force, c_mass, c_spring, c_damping):
     v1, v2 = y
     F_ext = c_force
@@ -12,6 +38,8 @@ def driven_mass_spring(t,y,c_force, c_mass, c_spring, c_damping):
     v2_dot = (-v1 * c_spring - v2 * c_damping + F_ext) / c_mass
     return [v1_dot, v2_dot]
 
+def hamiltonian_dms(q,p, c_force, c_mass, c_spring, c_damping):
+    return
 
 def sample_init_condition_dms(r_min, r_max, seed=None):
     """
