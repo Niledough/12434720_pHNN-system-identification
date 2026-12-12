@@ -1,8 +1,18 @@
 # Applied Deep Learning Project WS 2026: Energy-Shaping Controller based on Dissipative SymODE-Network
 
+
+
+
+
 ## Modifications since Deadline 1:
 
 I've expanded the scope of the Project such that the final goal is implementing an energy shaping controller using the "Dissipative SymODE-Network" framework as introduced in [ref 6][6]. 
+
+#### Roadmap:
+
+-   implement cartpole system (on manifold)
+-   do prediction testing with cartpole
+-   implement energy shaping for fully actuated system
 
 ## Project Outline
 
@@ -54,17 +64,19 @@ Since (3) holds for any scalar function, the learned $`\mathcal{H}_\theta`$ is c
 
 The previous HNN assumes a closed system and therefore cannot represent energy dissipation or external forces. [Ref 2][2] address this by embedding the port-Hamiltonian formulation instead:
 
+TODO: make formulation with D consistent again
+
 ```math
 \begin{bmatrix} \dot{\boldsymbol{q}} \\ \dot{\boldsymbol{p}} \end{bmatrix} =
-\left( \begin{bmatrix} \boldsymbol{0} & \boldsymbol{I} \\ -\boldsymbol{I} & \boldsymbol{0} \end{bmatrix} - \begin{bmatrix} \boldsymbol{0} & \boldsymbol{0} \\ \boldsymbol{0} & \boldsymbol{N} \end{bmatrix} \right)
+\left( \begin{bmatrix} \boldsymbol{0} & \boldsymbol{I} \\ -\boldsymbol{I} & \boldsymbol{0} \end{bmatrix} - D_\theta \right)
 \begin{bmatrix} \partial \mathcal{H}/\partial \boldsymbol{q} \\ \partial \mathcal{H}/\partial \boldsymbol{p} \end{bmatrix}
 + \begin{bmatrix} \boldsymbol{0} \\ \boldsymbol{F}(t) \end{bmatrix} \tag{5}
 ```
 
-where $\boldsymbol{N} \succeq 0$ models damping and $\boldsymbol{F}(t)$ an external time-dependent force. Three components are learned: a network for the Hamiltonian $`\mathcal{H}_{\theta_1}(\boldsymbol{q}, \boldsymbol{p})`$, a network for the force $`\boldsymbol{F}_{\theta_2}(t)`$, and a single trainable parameter for the damping $`\boldsymbol{N}_{\theta_3}`$. Energy is no longer conserved, but it can only change through these two terms:
+where $\boldsymbol{D}_\theta \succeq 0$ models damping and $\boldsymbol{F}(t)$ an external time-dependent force. Three components are learned: a network for the Hamiltonian $$, a network for the force $$, and a single trainable parameter for the damping $$. Energy is no longer conserved, but it can only change through these two terms:
 
 ```math
-\frac{d\mathcal{H}}{dt} = -\frac{\partial \mathcal{H}}{\partial \boldsymbol{p}}^{\top} \boldsymbol{N} \frac{\partial \mathcal{H}}{\partial \boldsymbol{p}} + \frac{\partial \mathcal{H}}{\partial \boldsymbol{p}}^{\top} \boldsymbol{F}(t) \tag{6}
+\frac{d\mathcal{H}}{dt} = -\frac{\partial \mathcal{H}}{\partial \boldsymbol{p}}^{\top} \boldsymbol{D} \frac{\partial \mathcal{H}}{\partial \boldsymbol{p}} + \frac{\partial \mathcal{H}}{\partial \boldsymbol{p}}^{\top} \boldsymbol{F}(t) \tag{6}
 ```
 
 i.e. damping can only remove energy, while the force injects or extracts power. The loss extends (4) by $`L_1`$ penalties on force and damping, which discourages the network from attributing dynamics to spurious forcing or damping terms:
@@ -107,6 +119,10 @@ L_\tau = ||\mathbf{X}_\theta-\hat{\mathbf{X}}||^2_2 \tag{9}
 ```
 
 Looking at our loss function $(9)$, we can see that it only depends on our network $(8)$ through the solver used to evolve the trajectories (this is sometimes called "unrolling" the trajectory in the literature). Therefore the solver needs to be differentiable. Luckily any e.g RK4 solver fulfills that.
+
+### Energy Shaping Controller
+
+
 
 ### Data Structure
 

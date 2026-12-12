@@ -1,0 +1,33 @@
+{
+    "model": "EmbeddedPHNN",
+    "config": {
+        "width": 32,
+        "depth": 2,
+        "horizon": 4,
+        "stepsize": 0.05
+    },
+    "system": {
+        "name": "cartpole",
+        "params": {
+            "cart_mass": 1.0,
+            "pole_mass": 0.1,
+            "length": 1.0,
+            "friction": 0.1
+        },
+        "init_range": [
+            1.0,
+            0.5,
+            1.0,
+            1.0
+        ],
+        "force_range": [
+            -2,
+            2
+        ],
+        "timedata": [
+            0,
+            1,
+            0.05
+        ]
+    }
+}

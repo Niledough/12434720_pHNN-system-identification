@@ -20,6 +20,7 @@ class System(ABC):
     The object itself only holds the parameters, all data and model weights live on disk under data/<id> and runs/<id>.
     """
     name: str
+    state_labels = ("q", "p")
 
     def __init__(self, params: dict, init_range: tuple, force_range: tuple, timedata: tuple):
         """
@@ -65,6 +66,18 @@ class System(ABC):
     def sample_initconditions(self, range, rng):
         pass
 
+    def observe(self, y):
+        """
+        map the solution of the ODE to the states that are stored in the data. default: (q,p) is observed directly
+        """
+        return list(y)
+
+    def energy(self, states):
+        """
+        hamiltonian evaluated on the observed states, override if the states are not (q,p)
+        """
+        return self.hamiltonian(*states)
+
     def sample_forcing(self, range, rng):
         # default: constant forcing sampled uniformly, override if needed
         return rng.uniform(*range)
@@ -76,9 +89,8 @@ class System(ABC):
         init = self.sample_initconditions(self.init_range, rng)
         forcing = self.sample_forcing(self.force_range, rng)
         sol = integ.solve_ivp(self.dynamics, [self.tstart, self.tend], init, t_eval=self.evaluate_at, args=(forcing,),rtol=rtol,atol=atol)
-        q, p = sol.y
         data = {
-            "states": [q, p],
+            "states": self.observe(sol.y),
             "u": [forcing,],
             "t": self.evaluate_at,
             "meta": {"dt": self.stepsize, "system": self.id, "params": self.params, "seed": seed},
@@ -121,11 +133,11 @@ class System(ABC):
         datapoint = data[n]
 
         t = datapoint["t"]
-        q, p = datapoint["states"]
-        plt.plot(t, q, t, p)
+        for state in datapoint["states"]:
+            plt.plot(t, state)
         plt.xlabel('t')
         plt.grid()
-        plt.legend(['q', 'p'])
+        plt.legend(self.state_labels)
         plt.title(datapoint["meta"]["system"])
         plt.show()
 
@@ -223,8 +235,60 @@ class Dms(System):
         return [q, p]
 
 
-# class DDP(System):
-#     """
-#     Driven double Pendulum system
-#     """
+#### CARTPOLE ####
 
+class CartPole(System):
+    """
+    cart-pole with a point mass on a massless pole and viscous friction at the pivot, the force u acts on the cart.
+    q = (r, phi) with phi = 0 upright, p = M(phi) q_dot.
+    The data is observed in the embedded coordinates (r, cos phi, sin phi, r_dot, phi_dot) as in Dissipative SymODEN.
+    """
+    name = "cartpole"
+    state_labels = ("r", "cos phi", "sin phi", "r_dot", "phi_dot")
+    gravity = 9.81
+
+    def mass_matrix(self, phi):
+        """
+        M(phi) of shape (..., 2, 2), works for scalar phi and for arrays of phi
+        """
+        mc, mp, l = self.params["cart_mass"], self.params["pole_mass"], self.params["length"]
+        c = mp * l * np.cos(phi)
+        return np.stack([np.stack([np.full_like(c, mc + mp), c], -1),
+                         np.stack([c, np.full_like(c, mp * l**2)], -1)], -2)
+
+    def dynamics(self, t, y, u):
+        mp, l, b = self.params["pole_mass"], self.params["length"], self.params["friction"]
+        r, phi, p_r, p_phi = y
+        r_dot, phi_dot = np.linalg.solve(self.mass_matrix(phi), [p_r, p_phi])
+        p_r_dot = u
+        # -dH/dphi - b*phi_dot, with dH/dphi = mp*l*sin(phi)*r_dot*phi_dot - mp*g*l*sin(phi)
+        p_phi_dot = -mp * l * np.sin(phi) * r_dot * phi_dot + mp * self.gravity * l * np.sin(phi) - b * phi_dot
+        return [r_dot, phi_dot, p_r_dot, p_phi_dot]
+
+    def hamiltonian(self, q, p):
+        mp, l = self.params["pole_mass"], self.params["length"]
+        r, phi = q
+        p = np.stack(p, -1)[..., None]  # (..., 2, 1)
+        T = 0.5 * (p.swapaxes(-1, -2) @ np.linalg.inv(self.mass_matrix(phi)) @ p)[..., 0, 0]
+        return T + mp * self.gravity * l * np.cos(phi)
+
+    def observe(self, y):
+        r, phi, p_r, p_phi = y
+        p = np.stack([p_r, p_phi], -1)[..., None]
+        r_dot, phi_dot = np.linalg.solve(self.mass_matrix(phi), p)[..., 0].T
+        return [r, np.cos(phi), np.sin(phi), r_dot, phi_dot]
+
+    def energy(self, states):
+        r, cos, sin, r_dot, phi_dot = states
+        phi = np.arctan2(sin, cos)
+        p = np.einsum("...ij,...j->...i", self.mass_matrix(phi), np.stack([r_dot, phi_dot], -1))
+        return self.hamiltonian((r, phi), p.T)
+
+    def sample_initconditions(self, range, rng):
+        """
+        range: half widths (r, phi, r_dot, phi_dot), every coordinate is sampled uniformly from [-w, w],
+        so phi is sampled around the upright position
+        """
+        r, phi, r_dot, phi_dot = rng.uniform(-np.asarray(range), range)
+        p_r, p_phi = self.mass_matrix(phi) @ [r_dot, phi_dot]
+        return [r, phi, p_r, p_phi]

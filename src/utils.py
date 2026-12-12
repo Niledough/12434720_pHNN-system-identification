@@ -28,28 +28,30 @@ def save_plot(datapoint:dict, keyword: str):
     plt.savefig(f"{PLOT_DIR}/{name}_{keyword}.png")
     return
 
-def plot_trajectory(datapoint: dict):
+def plot_trajectory(datapoint: dict, labels=("q", "p")):
     t = datapoint["t"]
-    q, p = datapoint["states"]
-    plt.plot(t, q, t, p)
+    for state in datapoint["states"]:
+        plt.plot(t, state)
     plt.xlabel("t")
     plt.grid()
-    plt.legend(["q", "p"])
+    plt.legend(labels)
     plt.title(datapoint["meta"]["system"])
 
-def plot_phase(datapoint: dict, datalabel=None):
-    q, p = datapoint["states"]
+def plot_phase(datapoint: dict, datalabel=None, idx=(0, 1), labels=("q", "p")):
+    """
+    idx: which two states to plot against each other, e.g. (2, 4) for (sin phi, phi_dot) of the cartpole
+    """
+    q, p = datapoint["states"][idx[0]], datapoint["states"][idx[1]]
     plt.plot(q,p,label=datalabel)
-    plt.xlabel("q")
-    plt.ylabel("p")
+    plt.xlabel(labels[0])
+    plt.ylabel(labels[1])
     plt.grid()
     plt.title(datapoint["meta"]["system"])
     plt.gca().set_aspect("equal")
 
 def plot_hamiltonian(datapoint: dict, system, datalabel=None):
     t = datapoint["t"]
-    q, p = datapoint["states"]
-    ham = system.hamiltonian(q,p)
+    ham = system.energy(datapoint["states"])
     plt.plot(t, ham,label=datalabel)
     plt.xlabel("t")
     plt.grid()
@@ -73,19 +75,39 @@ def unroll_model(model, datapoint: dict,additional_steps=0) -> dict:
 
     model.eval()
     with torch.no_grad():
-        pred = model(x0, u, horizon=num_steps+additional_steps)             # (1, T, 2)
+        pred = model(x0, u, horizon=num_steps+additional_steps)             # (1, T, n)
 
-    # remove batch axis and go back to the data layout [q, p]
-    q, p = pred[0].T.numpy()
-    
+    # remove batch axis and go back to the data layout [state_1, ..., state_n]
+    states = list(pred[0].T.numpy())
+
     # time axis with one entry per predicted state to accomodate for the additional steps
     dt = datapoint["meta"]["dt"]
-    t = datapoint["t"][0] + dt * np.arange(len(q))
+    t = datapoint["t"][0] + dt * np.arange(len(states[0]))
 
 
     return {
-        "states": [q, p],
+        "states": states,
         "u": datapoint["u"],
         "t":t,
         "meta": {**datapoint["meta"], "system": f'{datapoint["meta"]["system"]}'},
     }
+
+def get_MSE(datapoint_base: dict, datapoint_target:dict,N = None, use_ham = False, system=None):
+    """
+    Get the MSE between base and target trajectory.
+    If N is specified, only the N first datapoints are considered.
+    use_ham determines if the hamiltonian of the trajectory or the plain states are used, it needs the system.
+    If the trajectories have different lengths (e.g. unrolled with additional_steps), the shorter length is used.
+    """
+    if use_ham:
+        if system is None:
+            raise ValueError("use_ham needs the system to evaluate the hamiltonian")
+        base = system.energy(datapoint_base["states"])
+        target = system.energy(datapoint_target["states"])
+    else:
+        base = np.array(datapoint_base["states"])       # (n_states, T)
+        target = np.array(datapoint_target["states"])
+    length = min(base.shape[-1], target.shape[-1])
+    if N is not None:
+        length = min(length, N)
+    return np.mean((base[..., :length] - target[..., :length])**2)
