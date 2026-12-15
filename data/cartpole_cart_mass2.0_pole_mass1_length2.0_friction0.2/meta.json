@@ -1,10 +1,10 @@
 {
     "name": "cartpole",
     "params": {
-        "cart_mass": 1.0,
-        "pole_mass": 0.1,
-        "length": 1.0,
-        "friction": 0.1
+        "cart_mass": 2.0,
+        "pole_mass": 1,
+        "length": 2.0,
+        "friction": 0.2
     },
     "init_range": [
         1.0,
@@ -21,6 +21,7 @@
         1,
         0.05
     ],
-    "data_size": 600,
-    "percentage_train": 0.7
+    "data_size": 100,
+    "percentage_train": 0.7,
+    "percentage_validate": 0.15
 }

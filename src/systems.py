@@ -1,5 +1,3 @@
-# File containing all system specific methods
-
 import json
 import pickle
 
@@ -19,10 +17,13 @@ class System(ABC):
     everything else (data generation, saving/loading data and models) is inherited.
     The object itself only holds the parameters, all data and model weights live on disk under data/<id> and runs/<id>.
     """
+
     name: str
     state_labels = ("q", "p")
 
-    def __init__(self, params: dict, init_range: tuple, force_range: tuple, timedata: tuple):
+    def __init__(
+        self, params: dict, init_range: tuple, force_range: tuple, timedata: tuple
+    ):
         """
         Arguments:
         - physical params of the system e.g. {"mass": 1, "spring": 1, "damping": 0.1}
@@ -48,8 +49,13 @@ class System(ABC):
         """
         everything needed to rebuild the system with build_system, saved in meta.json and in the config.json of every run
         """
-        return {"name": self.name, "params": self.params, "init_range": self.init_range,
-                "force_range": self.force_range, "timedata": (self.tstart, self.tend, self.stepsize)}
+        return {
+            "name": self.name,
+            "params": self.params,
+            "init_range": self.init_range,
+            "force_range": self.force_range,
+            "timedata": (self.tstart, self.tend, self.stepsize),
+        }
 
     @abstractmethod
     def dynamics(self, t, y, u):
@@ -88,41 +94,75 @@ class System(ABC):
         rng = np.random.default_rng(seed)
         init = self.sample_initconditions(self.init_range, rng)
         forcing = self.sample_forcing(self.force_range, rng)
-        sol = integ.solve_ivp(self.dynamics, [self.tstart, self.tend], init, t_eval=self.evaluate_at, args=(forcing,),rtol=rtol,atol=atol)
+        sol = integ.solve_ivp(
+            self.dynamics,
+            [self.tstart, self.tend],
+            init,
+            t_eval=self.evaluate_at,
+            args=(forcing,),
+            rtol=rtol,
+            atol=atol,
+        )
         data = {
             "states": self.observe(sol.y),
-            "u": [forcing,],
+            "u": [
+                forcing,
+            ],
             "t": self.evaluate_at,
-            "meta": {"dt": self.stepsize, "system": self.id, "params": self.params, "seed": seed},
+            "meta": {
+                "dt": self.stepsize,
+                "system": self.id,
+                "params": self.params,
+                "seed": seed,
+            },
         }
         return data
 
-    def generate_dataset(self, data_size: int, percentage_train: float):
+    def generate_dataset(
+        self, data_size: int, percentage_train: float, percentage_validate: float
+    ):
         """
-        generate data_size trajectories, split them into train and test and save them to data/<id>/.
-        Returns (trainingdata, testdata).
+        generate data_size trajectories, split them into train, validate and test and save them to data/<id>/.
+        Returns (trainingdata, validationdata, testdata).
         """
+        if percentage_train + percentage_validate > 1:
+            raise ValueError(
+                "Hallohoo! the train and validation split together are not allowed to be greater than 1."
+            )
+
         data = [self.generate_trajectory(i) for i in range(data_size)]
-        split = int(data_size * percentage_train)
-        trainingdata, testdata = data[:split], data[split:]
+        split_train = int(data_size * percentage_train)
+        split_validate = split_train + int(data_size * percentage_validate)
+        trainingdata, validationdata, testdata = (
+            data[:split_train],
+            data[split_train:split_validate],
+            data[split_validate:],
+        )
 
         folder = DATA_DIR / self.id
         folder.mkdir(parents=True, exist_ok=True)
-        with open(folder / "train.pkl", 'wb') as file:
+        with open(folder / "train.pkl", "wb") as file:
             pickle.dump(trainingdata, file)
-        with open(folder / "test.pkl", 'wb') as file:
+        with open(folder / "validate.pkl", "wb") as file:
+            pickle.dump(validationdata, file)
+        with open(folder / "test.pkl", "wb") as file:
             pickle.dump(testdata, file)
-        # generation settings, so the data can be reproduced and checked against a model
-        meta = {**self.settings(), "data_size": data_size, "percentage_train": percentage_train}
-        with open(folder / "meta.json", 'w') as file:
+
+        meta = {
+            **self.settings(),
+            "data_size": data_size,
+            "percentage_train": percentage_train,
+            "percentage_validate": percentage_validate,
+        }
+        with open(folder / "meta.json", "w") as file:
             json.dump(meta, file, indent=4)
-        return trainingdata, testdata
+        return trainingdata, validationdata, testdata
 
     def load_dataset(self, split: str):
         """
-        split: "train" or "test"
+        split: "train", "validate" or "test"
         """
-        with open(DATA_DIR / self.id / f"{split}.pkl", 'rb') as file:
+        with open(DATA_DIR / self.id / f"{split}.pkl", "rb") as file:
             return pickle.load(file)
 
     def plot_instance(self, data: list[dict], n=None):
@@ -135,7 +175,7 @@ class System(ABC):
         t = datapoint["t"]
         for state in datapoint["states"]:
             plt.plot(t, state)
-        plt.xlabel('t')
+        plt.xlabel("t")
         plt.grid()
         plt.legend(self.state_labels)
         plt.title(datapoint["meta"]["system"])
@@ -152,8 +192,12 @@ class System(ABC):
         folder.mkdir(parents=True, exist_ok=True)
         torch.save(model.state_dict(), folder / "weights.pt")
         # model class name so load_model can rebuild the right architecture, system settings so load_run can rebuild the system
-        run = {"model": type(model).__name__, "config": config, "system": self.settings()}
-        with open(folder / "config.json", 'w') as file:
+        run = {
+            "model": type(model).__name__,
+            "config": config,
+            "system": self.settings(),
+        }
+        with open(folder / "config.json", "w") as file:
             json.dump(run, file, indent=4)
 
     def load_model(self, run_name: str):
@@ -161,11 +205,13 @@ class System(ABC):
         rebuild the model from config.json and load the weights.
         """
         folder = RUNS_DIR / self.id / run_name
-        with open(folder / "config.json", 'r') as file:
+        with open(folder / "config.json", "r") as file:
             run = json.load(file)
         # the stepsize of the model has to match the one of the data
         if run["config"]["stepsize"] != self.stepsize:
-            raise ValueError(f'model stepsize {run["config"]["stepsize"]} does not match system stepsize {self.stepsize}')
+            raise ValueError(
+                f'model stepsize {run["config"]["stepsize"]} does not match system stepsize {self.stepsize}'
+            )
         model = getattr(nets, run["model"])(**run["config"])
         model.load_state_dict(torch.load(folder / "weights.pt", weights_only=True))
         return model
@@ -173,43 +219,52 @@ class System(ABC):
 
 #### LOADING ####
 
+
 def build_system(settings: dict) -> System:
     """
     rebuild a system from its settings (see System.settings). The subclass is found by its name.
     """
     classes = {c.name: c for c in System.__subclasses__()}
     cls = classes[settings["name"]]
-    return cls(settings["params"], settings["init_range"], settings["force_range"], settings["timedata"])
+    return cls(
+        settings["params"],
+        settings["init_range"],
+        settings["force_range"],
+        settings["timedata"],
+    )
+
 
 def load_system(system_id: str) -> System:
     """
     rebuild a system from data/<id>/meta.json, e.g. load_system("dms_mass1_spring1_damping0.1")
     """
-    with open(DATA_DIR / system_id / "meta.json", 'r') as file:
+    with open(DATA_DIR / system_id / "meta.json", "r") as file:
         return build_system(json.load(file))
 
-def load_run(run_name: str):
+
+def load_run(run: str):
     """
-    rebuild the system and the model of a run. Returns (system, model).
-    run_name is either just the run name e.g. "phnn_h4" (searched in all systems) or "<id>/<run_name>"
-    if the same run name exists for multiple systems.
+    rebuild the system and the model of a run. run: "<system id>/<run_name>".
+    Returns (system, model) or None if the run doesn't exist.
     """
-    folders = list(RUNS_DIR.glob(f"*/{run_name}")) if "/" not in run_name else [RUNS_DIR / run_name]
-    if len(folders) != 1:
-        found = [str(f.relative_to(RUNS_DIR)) for f in folders]
-        raise ValueError(f'run "{run_name}" has to exist exactly once, found: {found}. Use "<id>/<run_name>" to choose one.')
-    with open(folders[0] / "config.json", 'r') as file:
-        run = json.load(file)
-    system = build_system(run["system"])
-    return system, system.load_model(folders[0].name)
+    folder = RUNS_DIR / run
+    # a run is only complete with config and weights, a folder alone (e.g. from a crashed run) doesn't count
+    if not (folder / "config.json").exists() or not (folder / "weights.pt").exists():
+        return None
+    with open(folder / "config.json", "r") as file:
+        run_settings = json.load(file)
+    system = build_system(run_settings["system"])
+    return system, system.load_model(folder.name)
 
 
 #### DRIVEN MASS SPRING ####
+
 
 class Dms(System):
     """
     driven, damped mass spring system m*x'' = -k*x - c*x' + u, written in (q,p) with q = x, p = m*x'
     """
+
     name = "dms"
 
     def dynamics(self, t, y, u):
@@ -229,13 +284,14 @@ class Dms(System):
         p^2 + q^2 = r^2 and 1 <= r <= 4.5 (as in pHNN paper)
         """
         r = rng.uniform(*range)
-        phi = rng.uniform(0, 2*np.pi)
-        p = r*np.sin(phi)
-        q = r*np.cos(phi)
+        phi = rng.uniform(0, 2 * np.pi)
+        p = r * np.sin(phi)
+        q = r * np.cos(phi)
         return [q, p]
 
 
 #### CARTPOLE ####
+
 
 class CartPole(System):
     """
@@ -243,6 +299,7 @@ class CartPole(System):
     q = (r, phi) with phi = 0 upright, p = M(phi) q_dot.
     The data is observed in the embedded coordinates (r, cos phi, sin phi, r_dot, phi_dot) as in Dissipative SymODEN.
     """
+
     name = "cartpole"
     state_labels = ("r", "cos phi", "sin phi", "r_dot", "phi_dot")
     gravity = 9.81
@@ -251,25 +308,45 @@ class CartPole(System):
         """
         M(phi) of shape (..., 2, 2), works for scalar phi and for arrays of phi
         """
-        mc, mp, l = self.params["cart_mass"], self.params["pole_mass"], self.params["length"]
+        mc, mp, l = (
+            self.params["cart_mass"],
+            self.params["pole_mass"],
+            self.params["length"],
+        )
         c = mp * l * np.cos(phi)
-        return np.stack([np.stack([np.full_like(c, mc + mp), c], -1),
-                         np.stack([c, np.full_like(c, mp * l**2)], -1)], -2)
+        return np.stack(
+            [
+                np.stack([np.full_like(c, mc + mp), c], -1),
+                np.stack([c, np.full_like(c, mp * l**2)], -1),
+            ],
+            -2,
+        )
 
     def dynamics(self, t, y, u):
-        mp, l, b = self.params["pole_mass"], self.params["length"], self.params["friction"]
+        mp, l, b = (
+            self.params["pole_mass"],
+            self.params["length"],
+            self.params["friction"],
+        )
         r, phi, p_r, p_phi = y
         r_dot, phi_dot = np.linalg.solve(self.mass_matrix(phi), [p_r, p_phi])
         p_r_dot = u
         # -dH/dphi - b*phi_dot, with dH/dphi = mp*l*sin(phi)*r_dot*phi_dot - mp*g*l*sin(phi)
-        p_phi_dot = -mp * l * np.sin(phi) * r_dot * phi_dot + mp * self.gravity * l * np.sin(phi) - b * phi_dot
+        p_phi_dot = (
+            -mp * l * np.sin(phi) * r_dot * phi_dot
+            + mp * self.gravity * l * np.sin(phi)
+            - b * phi_dot
+        )
         return [r_dot, phi_dot, p_r_dot, p_phi_dot]
 
     def hamiltonian(self, q, p):
         mp, l = self.params["pole_mass"], self.params["length"]
         r, phi = q
         p = np.stack(p, -1)[..., None]  # (..., 2, 1)
-        T = 0.5 * (p.swapaxes(-1, -2) @ np.linalg.inv(self.mass_matrix(phi)) @ p)[..., 0, 0]
+        T = (
+            0.5
+            * (p.swapaxes(-1, -2) @ np.linalg.inv(self.mass_matrix(phi)) @ p)[..., 0, 0]
+        )
         return T + mp * self.gravity * l * np.cos(phi)
 
     def observe(self, y):
@@ -281,8 +358,10 @@ class CartPole(System):
     def energy(self, states):
         r, cos, sin, r_dot, phi_dot = states
         phi = np.arctan2(sin, cos)
-        p = np.einsum("...ij,...j->...i", self.mass_matrix(phi), np.stack([r_dot, phi_dot], -1))
-        return self.hamiltonian((r, phi), p.T)
+        p = np.einsum(
+            "...ij,...j->...i", self.mass_matrix(phi), np.stack([r_dot, phi_dot], -1)
+        )
+        return self.hamiltonian((r, phi), np.moveaxis(p, -1, 0))
 
     def sample_initconditions(self, range, rng):
         """
