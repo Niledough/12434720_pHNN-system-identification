@@ -4,10 +4,20 @@ from torch.utils.data import DataLoader
 from src import systems, nets, data
 
 
-def test_embedded_phnn_makes_learning_progress(datasize=50, epochs=1, horizon=2):
-    # init = np.random.uniform(0.1, 1, 3)
+def test_embedded_phnn_makes_learning_progress(
+    datasize=50, epochs=1, horizon=2, seed=1
+):
+    rng = np.random.default_rng(seed)
+    torch.manual_seed(seed)  # weight init and DataLoader shuffling
+    init = rng.uniform(0.1, 1, 4)
+
     sys = systems.CartPole(
-        {"cart_mass": 2.0, "pole_mass": 1, "length": 2.0, "friction": 0.2},
+        {
+            "cart_mass": init[0],
+            "pole_mass": init[1],
+            "length": init[2],
+            "friction": init[3],
+        },
         init_range=(1.0, 0.5, 1.0, 1.0),  # half widths of r, phi, r_dot, phi_dot
         force_range=(-2, 2),  # min and max forcing over the whole trajectory
         timedata=(0, 1, 0.05),  # starttime, endtime and stepsize
@@ -67,8 +77,12 @@ def test_embedded_phnn_makes_learning_progress(datasize=50, epochs=1, horizon=2)
     return
 
 
-def test_phnn_makes_learning_progress(datasize=50, epochs=1, horizon=2):
-    init = np.random.uniform(0.1, 1, 3)
+def test_phnn_makes_learning_progress(datasize=50, epochs=1, horizon=2, seed=1):
+
+    rng = np.random.default_rng(seed)
+    torch.manual_seed(seed)
+    init = rng.uniform(0.1, 1, 3)
+
     sys = systems.Dms(
         {"mass": init[0], "spring": init[1], "damping": init[2]},
         (1, 4.5),
@@ -130,8 +144,11 @@ def test_phnn_makes_learning_progress(datasize=50, epochs=1, horizon=2):
     return
 
 
-def test_baseline_makes_learning_progress(datasize=50, epochs=1, horizon=2):
-    init = np.random.uniform(0.1, 1, 3)
+def test_baseline_makes_learning_progress(datasize=50, epochs=1, horizon=2, seed=1):
+    rng = np.random.default_rng(seed)
+    torch.manual_seed(seed)
+    init = rng.uniform(0.1, 1, 3)
+
     sys = systems.Dms(
         {"mass": init[0], "spring": init[1], "damping": init[2]},
         (1, 4.5),
