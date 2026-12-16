@@ -14,7 +14,7 @@
     -   [x] create Tests
     -   [x] preprocessing
     -   [x] postprocessing 
-    -   [ ] learning
+    -   [x] learning
     -   [x] make sure application can be run easily + is documented how to do so -> Continuous integration server
     -   [x] auto-format code
     -   [x] store weights in suitable formatyy
@@ -25,7 +25,7 @@
 
 ### Error Metric
 
-As the goal of the model is to predict the system trajectory, the metric employed is the mean squared error over a certain number of discrete time steps (called horizon). With the true system states $X_i$, determined by solving the ordinary differential equation (ODE) governing the system behaviour with a sufficiently low-tolerance solver, the model predicted states $\hat{X}_i$ at the discrete time step $i$ and the horizon $\tau$, the error is defined as:
+As the goal of the model is to predict the system trajectory, the metric employed is the mean squared error over a certain number of discrete time steps (called horizon). With the true system states $X_i$, determined by solving the ordinary differential equation (ODE) governing the system behaviour with a sufficiently low-tolerance solver, the model predicted states $\hat{X}_{i}$ at the discrete time step $i$ and the horizon $\tau$, the error is defined as:
 $$
 L_{\tau} = \frac{1}{\tau}\sum_{k = 1}^\tau{(X_i-\hat{X}_i)^2}.
 $$

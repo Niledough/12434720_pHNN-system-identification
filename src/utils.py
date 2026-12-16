@@ -245,8 +245,16 @@ def plot_history(history: list[dict], metrics: list[str]):
 
 def get_run_name(config: dict):
     """
-    run folder name of a training config, e.g. "Baseline_w32_d6_h4_epo_6_s1".
+    run folder name of a training config, e.g. "PHNN_w32_d2_hs9x2-19x3-29x4_epo_30_s1".
     Contains everything that distinguishes the runs of a comparison, so different configs don't overwrite each other.
+    The parts of the name are:
+        - <model>: name of the model class in nets.py, e.g. "PHNN"
+        - w<width>: width of the networks
+        - d<depth>: depth of the networks
+        - hs<schedule>: horizon schedule. One "<epoch>x<horizon>" entry per schedule item joined by "-".
+                        See nn_gym.get_horizon.
+        - epo_<number_epochs>: number of training epochs
+        - s<seed>: random seed of the run
     """
     net_config = config["net_config"]
     schedule = "-".join(
