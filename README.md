@@ -7,17 +7,17 @@
 -   [x] specify achieved error
 -   [x] update time spent
 -   [x] implement checkpointing
--   [ ] check good practice
+-   [ ] check good practice before handing in
     -   [ ] no abbreviations in var names
     -   [ ] check documentation -> Read the docs
     -   [ ] update requirements.txt<
-    -   [ ] create Tests
-    -   [ ] preprocessing
-    -   [ ] postprocessing 
+    -   [x] create Tests
+    -   [x] preprocessing
+    -   [x] postprocessing 
     -   [ ] learning
-    -   [ ] make sure application can be run easily + is documented how to do so -> Continuous integration server
+    -   [x] make sure application can be run easily + is documented how to do so -> Continuous integration server
     -   [ ] auto-format code
-    -   [ ] store weights in suitable formatyy
+    -   [x] store weights in suitable formatyy
 
 
 
@@ -37,7 +37,7 @@ Unfortunately [ref 6][6] is very unclear about the model parameters and test sce
 
 | Parameter              | Baseline NN       | DSODEN            | Baseline/DSODEN |
 | ---------------------- | ----------------- | ----------------- | --------------- |
-| $\#$ model parameters  | $1.01 \cdot 10^6$ | $0.53 \cdot 10^6$ | $1.91$          |
+| \# model parameters    | $1.01 \cdot 10^6$ | $0.53 \cdot 10^6$ | $1.91$          |
 | test error $L_{\tau}$  | $20.07 \pm 26.42$ | $1.37 \pm 1.3$    | $14.65$         |
 | train error $L_{\tau}$ | $12.92 \pm 15.58$ | $0.88 \pm 0.89$   | $14.68$         |
 | prediction error       | $268.24\pm204.15$ | $8.32\pm 7.81$    | $32.21$         |
@@ -70,6 +70,15 @@ For the Scheduled DSODEN to baseline ratio we reach 6.5, which only very slightl
 
 ## How to run the code
 
+-   Setup the environment
+
+    -   either rebuild the exact env: 
+        `conda env create -f environment.yml`
+        `conda activate adl`
+    -   or do a minimal install based on `requirements_CI_pip.txt`
+        `pip install -r requirements.txt`
+        `pip install ipykernel`
+
 -   Generate Data in `datagenerator.ipynb`: 
 
     -   import the dependencies
@@ -89,8 +98,14 @@ For the Scheduled DSODEN to baseline ratio we reach 6.5, which only very slightl
     -   make sure the other definition is either not executed or commented out
 
         !!! if the system used is the dampened mass spring, `model = PHNN` must be set in the config and `"dim_state":5` must be removed from `baseline_net_config` as in the dampened mass spring template. Otherwise use the cartpole template !!!
-    
+
     -   run this cell and all cells below
+
+### Data and Weights
+
+The zipped data and weights are available as releases. To use them, unzip them into the project root.
+
+
 
 ## Work Breakdown
 
