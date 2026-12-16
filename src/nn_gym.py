@@ -18,12 +18,10 @@ def get_horizon(schedule: dict, current_epoch: int):
     schedule is dict with structure: schedule = {<epoch>: <horizon>},
     where the specified horizon is used up until the specified epoch (inclusively).
     """
-    current_horizon = 0
-
-    for epoch, horizon in schedule.items():
+    for epoch, horizon in sorted(schedule.items()):
         if current_epoch <= epoch:
-            current_horizon = horizon
-    return current_horizon
+            return horizon
+    return max(schedule.values())
 
 
 def rollout_metrics(model, trajectories: list[dict], System) -> dict:
@@ -58,6 +56,7 @@ def train(config: dict):
         - "batch_size"\n
         - "learning_rate"\n,
         - "seed"\n
+        - "horizon_schedule": horizon per epoch  in the format {<epoch>: <horizon>}\n
         - "evaluate_every": the rollout metrics are computed every k epochs (and in the last epoch)\n
     Saves the best model (by validation energy mse) under "{config['model']}_h{config['net_config']['horizon']}_epo_{config['number_epochs']}_s{config['seed']}.
     Also saves the last model.
@@ -91,15 +90,19 @@ def train(config: dict):
     best_state = None
     best_score = np.inf
 
+    schedule = config["horizon_schedule"]
+
     # Main training loop
     for epoch in range(config["number_epochs"]):
+        horizon = get_horizon(schedule, epoch)
         epoch_start = time.perf_counter()
         model.train()
         epoch_train_loss = 0
         for _, (x0, u, target) in enumerate(train_loader):
 
-            traj_pred = model(x0, u)
-            loss = criterion(traj_pred, target)
+            traj_pred = model(x0, u, horizon=horizon)
+            # compare only the first "horizon + 1" steps
+            loss = criterion(traj_pred, target[:, : horizon + 1])
 
             optimizer.zero_grad()
             loss.backward()
@@ -122,6 +125,8 @@ def train(config: dict):
             "epoch": epoch,
             "train_loss": epoch_train_loss,
             "validation_loss": epoch_validation_loss,
+            "horizon": horizon,
+            "integrator_steps": len(train_ds) * horizon,
         }
 
         for metric, value in epoch_metrics.items():
@@ -205,6 +210,9 @@ def compare(configs: list[dict], seeds: list[int], name: str):
             results["seed"] = seed
             train_time = sum(row["epoch_time"] for row in history)
             results["training_time"] = train_time
+            results["integrator_steps"] = sum(
+                row["integrator_steps"] for row in history
+            )
             rows.append(results)
             print(f"finished train + eval for config {run_counter}/{number_items}.\n")
             print(f"trained for {train_time:.1f} seconds.\n")

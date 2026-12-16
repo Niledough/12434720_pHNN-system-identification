@@ -249,7 +249,11 @@ def get_run_name(config: dict):
     Contains everything that distinguishes the runs of a comparison, so different configs don't overwrite each other.
     """
     net_config = config["net_config"]
+    schedule = "-".join(
+        f"{epoch}x{horizon}" for epoch, horizon in config["horizon_schedule"].items()
+    )
+
     return (
-        f"{config['model']}_w{net_config['width']}_d{net_config['depth']}_h{net_config['horizon']}"
+        f"{config['model']}_w{net_config['width']}_d{net_config['depth']}_hs{schedule}"
         f"_epo_{config['number_epochs']}_s{config['seed']}"
     )

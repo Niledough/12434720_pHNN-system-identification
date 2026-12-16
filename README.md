@@ -3,9 +3,9 @@
 ## TODO:
 
 -   [x] specify error metric
--   [ ] specify error target
--   [ ] specify achieved error
--   [ ] update time spent
+-   [x] specify error target
+-   [x] specify achieved error
+-   [x] update time spent
 -   [x] implement checkpointing
 -   [ ] check good practice
     -   [ ] no abbreviations in var names
@@ -17,9 +17,7 @@
     -   [ ] learning
     -   [ ] make sure application can be run easily + is documented how to do so -> Continuous integration server
     -   [ ] auto-format code
-    -   [ ] store weights in suitable format
--   [ ] Testing
-    -   [ ] different initial condition
+    -   [ ] store weights in suitable formatyy
 
 
 
@@ -27,11 +25,11 @@
 
 ### Error Metric
 
-As the goal of the model is to predict the system trajectory, the metric employed is the mean squared error over a certain number of time steps (called horizon). With the true system states $X_i$, the model predicted states $\hat{X}_i$ at the discrete timestep $i$ and the horizon $\tau$ the error is defined as:
+As the goal of the model is to predict the system trajectory, the metric employed is the mean squared error over a certain number of discrete time steps (called horizon). With the true system states $X_i$, determined by solving the ordinary differential equation (ODE) governing the system behaviour with a sufficiently low-tolerance solver, the model predicted states $\hat{X}_i$ at the discrete time step $i$ and the horizon $\tau$, the error is defined as:
 $$
 L_{\tau} = \frac{1}{\tau}\sum_{k = 1}^\tau{(X_i-\hat{X}_i)^2}.
 $$
-Theoretically we\ want the horizon to be as long as possible because with more time, the drift in energy  that the hamiltonian formulation aims to alleviate, becomes more apparent. We keep in mind that the model we train approximates the right hand side of the ordinary differential equation governing the system behavior. Therefore in order to determine the next states for the system, we need to integrate the model output. So each element in the loss sum means performing one RK4 step which calls the model 4 times. The computational cost of this procedure is high and has a significant impact on training time. Therefore it makes sense to chose $\tau < \max{\tau}$ during training to be able to process enough samples within the computational budget. For the evaluation we define a separate error $L_{\max \tau}$ which takes the initial state of the validation/ testing data and integrates the model over the whole available trajectory of length $\max \tau$, in order to estimate the long term prediction quality.
+Theoretically, we want the horizon to be as long as possible because over more time steps, the drift in energy  that the Hamiltonian formulation aims to alleviate, becomes more apparent. We keep in mind that the model we train approximates the right hand side of the ODE governing the system behavior. Therefore in order to determine the next states for the system, we need to integrate the model output. So each element in the loss sum means performing one RK4 step which calls the model 4 times. Computationally this is like a recurrent neural network. The computational cost of this procedure is high and has a significant impact on training time. Additionally, the optimization becomes more difficult as the horizon grows. Therefore it makes sense to chose $\tau < \tau\max$ during training to be able to process enough samples within the computational budget. For the evaluation we define a separate error $L_{\tau \max}$ which takes the initial state of the validation/ testing data and integrates the model over the whole available trajectory of length $\max \tau$, in order to estimate the long term prediction quality. Furthermore during training we evaluate $L_{\tau\max}$ over the validation dataset each epoch to be able to spot overfitting the model. The model returned from the training method is the best state by  $L_{\tau\max}$ over the hamiltonian of the system, but $L_{\tau \max}$ over the trajectory could be chosen just as well.
 
 ### Error Goal
 
@@ -50,23 +48,73 @@ Unfortunately [ref 6][6] is very unclear about the model parameters and test sce
 | optimizer              | ADAM              | ADAM              | $-$             |
 | learning rate          | $1\cdot 10^{-3}$  | $1\cdot 10^{-3}$  | $1$             |
 
-In [ref 5][5] section D, hyperparameter tuning for the horizon is performed and it shows that increasing the horizon clearly gives better results but also takes longer to compute. In their study they don't find a maximum horizon after which performance drops. Therefore i will try to increase the model performance by experimenting with horizon scheduling to increase performance while keeping the computational budget similar, as fine tuning the model architecture doesn't make much sense under that premise.
+Most striking in this table is the huge standard variation on all of the error values which means they can only be used as a very rough estimate. Trying to replicate these exact numbers with the same parameters is therefor only of limited usefulness.
 
-So i will compare a naive-baseline, fully-connected neural network to my DSODEN implementation with only half the number of parameters as the naive baseline. Furthermore the number of samples will be fixed at 70 for training and 15 for testing and validation respectively and training will be done over 30 epochs. From that i will establish a baseline for the baseline to DSODEN ratio, which we will try increase by 5 percent. The baseline will not be tuned further so the improvement only 
+In [ref 5][5] section D, hyperparameter tuning for the horizon is performed and it shows that increasing the horizon clearly gives better results but also takes longer to compute. Notably there is no standard deviation given so this is to be taken with a grain of salt. In their study they don't find a maximum horizon after which performance drops. This suggests that the performance can be increased by just putting more computational effort in, which motivates the idea to focus on increasing the computational efficiency while keeping the  computational budged relatively constant.
 
-So for this project we will be testing with the following setup
+Therefore we will try to increase the model performance by experimenting with horizon scheduling to increase performance while keeping the computational budget similar, as fine tuning the model architecture doesn't make much sense under that premise. 
 
-| Parameters in [ref 6][6] | Baseline NN       | DSODEN           | Baseline/DSODEN Target |
-| ------------------------ | ----------------- | ---------------- | ---------------------- |
-| $\#$ model parameters    | $10785$           | $5033$           | $\sim 2$               |
-| test error               | $20.07 \pm 26.42$ | $1.37 \pm 1.3$   | $> 16$                 |
-| train error              | $12.92 \pm 15.58$ | $0.88 \pm 0.89$  | $-$                    |
-| horizon $\tau$           | $3$               | $3$              | $1$                    |
-| epochs                   | $1000$            | $1000$           | $1$                    |
-| activation function      | $\tanh$           | $\tanh$          | $-$                    |
-| integrator               | RK4               | RK4              | $-$                    |
-| optimizer                | ADAM              | ADAM             | $-$                    |
-| learning rate            | $1\cdot 10^{-3}$  | $1\cdot 10^{-3}$ | $1$                    |
+So we will compare a naive-baseline, fully-connected neural network to the DSODEN implementation with only half the number of parameters as the naive baseline. Furthermore the number of trajectories will be fixed at 70 for training and 15 for testing and validation respectively and training will be done over 30 epochs. From that we will establish a baseline for the baseline to DSODEN ratio (for the trajectoy error), which we will try to increase by 5 percent. The baseline model will not be tuned further. We will be testing with 10063 parameters for the baseline model and 5033 parameters for the DSODEN model. We use the number of RK4 Steps during training to gauge the computational effort. The results are as follows:
+
+| variant                        | #Seeds | Test Error (trajectory) | Test Error (Hamiltonian) | # RK4 steps |
+| ------------------------------ | ------ | ----------------------- | ------------------------ | ----------- |
+| DSODEN $\tau$ = 2              | 9      | 1.18 ± 0.24             | 0.038 ± 0.016            | 75.6k       |
+| DSODEN $\tau$ = 3              | 3      | 2.09 ± 0.71             | 0.051 ± 0.036            | 107.1k      |
+| DSODEN $\tau$ = 4              | 3      | 1.57 ± 0.29             | 0.045 ± 0.0002           | 134.4k      |
+| DSODEN schedule $\tau$ = 2-3-4 | 9      | 1.11 ± 0.38             | 0.037 ± 0.011            | 86.2k       |
+| Baseline NN $\tau$ = 2         | 9      | 7.19 ± 2.5              | 1.36 ± 0.49              | 75.6k       |
+
+This gives a best baseline to (constant $\tau$) DSODEN ratio of 6.1 and therefore the target is to reach a ratio of 6.4 .
+
+For the Scheduled DSODEN to baseline ratio we reach 6.5, which only very slightly outperforms DSODEN $\tau$ =2 and is still well within the range of the standard deviation. However it is important to note that the presented data doesn't support the $\tau$-hyperparameter tuning results from [ref 5][5]. One reason for this could be that the training effort is just not sufficient for the more difficult optimization with higher $\tau$. 
+
+## How to run the code
+
+-   Generate Data in `datagenerator.ipynb`: 
+
+    -   import the dependencies
+    -   define the system parameters at system initialization
+    -   define the dataset size and splits in `generate_dataset()`
+
+    -> this saves the dataset to `data/<dataset_name>`
+
+-   Train the Model in `gym.ipynb`:
+
+    -   import dependencies
+
+    -   the code takes to model configs as inputs and trains and evaluates both
+
+    -   define the model parameters and the name of the dataset/ system to be trained `system_name = <dataset_name>`
+
+    -   make sure the other definition is either not executed or commented out
+
+        !!! if the system used is the dampened mass spring, `model = PHNN` must be set in the config and `"dim_state":5` must be removed from `baseline_net_config` as in the dampened mass spring template. Otherwise use the cartpole template !!!
+    
+    -   run this cell and all cells below
+
+## Work Breakdown
+
+| Task                                                  | Content                                                      | Estimate | Actual |
+| ----------------------------------------------------- | ------------------------------------------------------------ | -------- | ------ |
+| Literature review & proposal                          | Reading HNN / pHNN papers, writing this proposal             | 5 h      | 10h    |
+| Ponder if its a good idea to expand the project scope | excitement about papers and interesting topic, doubting myself | 1 h      | 4h     |
+| Dataset collection                                    | Implementing the forced/damped mass-spring and Cartpole, generating trajectories and time derivatives with an ODE solver, adding measurement noise, train/test splits | 5 h      | 3h     |
+| Designing and building the network                    | Implementing HNN and pHNN, implementing the pipeline         | 10 h     | 30h    |
+| Training and fine-tuning                              | Reproducing the pHNN baseline results, experimenting with architecture changes, evaluation of state/energy rollout error, noise robustness study | 4 h      | 4h     |
+| Building an application                               | Small demo showing rollouts, learned force and damping, and energy over time compared to ground truth | 10 h     |        |
+| Writing the final report                              | Method, experiments, results, discussion                     | 12 h     |        |
+| Preparing the presentation                            | Slides and rehearsal                                         | 3 h      |        |
+| **Total**                                             |                                                              | **50 h** |        |
+
+
+
+## AI Usage
+
+I used Claude Code to:
+
+-   write additional Comments in the Code 
+-   implement the Embedded PHNN net and the cartpole system.
+    The only difference between the embedded PHNN (EmbeddedPHNN net + Cartpole system) to the generic PHNN (PHNN net + DampenedMassSpring (DMS) system) is how many states the system can have. The architecture of the networks is the same except for the number of in and outputs so all the deep learning can also be performed on the DMS system with the hand-implemented PHNN net. Its only drawback is that the DMS system makes for an trivial control system. Because i got really excited about the possibility of implementing a controller, i got a bit sidetracked and thought it was super important to do all the work on the embedded system, which made everything pretty complicated. This code was added in commit `0fad0cc57f3063d1e8ecdc783208bc3a30de4e41`
 
 ## Modifications since Deadline 1:
 
@@ -74,13 +122,13 @@ I've expanded the scope of the Project such that the final goal is implementing 
 
 For Assignment 2 i want to stick to the system identification part of the framework. Namely i want to evaluate how well the DSODEN can predict the system trajectory of a pendulum on a cart (Cartpole) system.
 
-The system choice is motivated by the structure of the DSODEN formulation, which requires that a global coordinate system in which all the states reside exists. This is the case for e.g a mass-spring system ( the state is just the position and its derivatives) but also the Cartpole. However dealing with this becomes much more complicated as the dimensionality increases as is shown in [ref 3][3] and would go beyond the scope of this project. Because the topic is rather new, there is not many papers dealing with the application of this to real world systems and simulating the systems is the canonical choice. The biggest advantage of simulating the system is it gives access to the ground truth of the system, which is crucial for experimental system identification methods. So the main system i want to investigate is the Cartpole system (see : XXX).  
+The system choice is motivated by the structure of the DSODEN formulation, which requires that a global coordinate system in which all the states reside exists. This is the case for e.g a mass-spring system ( the state is just the position and its derivatives) but also the Cartpole. However dealing with this becomes much more complicated as the dimensionality increases as is shown in [ref 3][3] and would go beyond the scope of this project. Because the topic is rather new, there is not many papers dealing with the application of this to real world systems and simulating the systems is the canonical choice. The biggest advantage of simulating the system is it gives access to the ground truth of the system, which is crucial for experimental system identification methods. So the main system i want to investigate is the Cartpole system. 
 
 ## Project Outline
 
 For this "Bring your own method" type project, i want to investigate Port-Hamiltonian Neural Networks (pHNN) applied as energy shaping controllers.
 
-Hamiltonian Neural Networks (HNN) were introduced in [ref 1][] and extended to be able to capture damping and forcing as well in [ref 2][] (pHNN). Generally, if one knows the connection between applied forces and system-response, it can be used to control said system i.e. bring it to a desired state. So the pHNN formulation was adapted to incorporate known external forces into the formulation for undampened systems in [ref 5][] and further refined to also include damping in [ref 6][]. Crucially, [ref 5][] points out how modifying (shaping) the Hamiltonian can be used to synthesize an energy-shaping controller and [ref 6][6] also points it out, but it is not implemented for the framework from [ref 6][6]. 
+Hamiltonian Neural Networks (HNN) were introduced in [ref 1][] and extended to be able to capture damping and forcing as well in [ref 2][] (pHNN). Generally, if one knows the connection between applied forces and system-response, it can be used to control said system i.e. bring it to a desired state. So the pHNN formulation was adapted to incorporate known external forces into the formulation for undampened systems in [ref 5][] and further refined to also include damping in [ref 6][6]. Crucially, [ref 5][5] points out how modifying (shaping) the Hamiltonian can be used to synthesize an energy-shaping controller and [ref 6][6] also points it out, but it is not implemented for the framework from [ref 6][6]. 
 
 ### Motivation for the Topic
 
@@ -182,9 +230,9 @@ L_\tau = ||\mathbf{X}_\theta-\hat{\mathbf{X}}||^2_2 \tag{9}
 
 Looking at our loss function $(9)$, we can see that it only depends on our network $(8)$ through the solver used to evolve the trajectories (this is sometimes called "unrolling" the trajectory in the literature). Therefore the solver needs to be differentiable. Luckily any e.g RK4 solver fulfills that.
 
-### Energy Shaping Controller
+## Test Systems
 
-
+### Cartpole
 
 ### Example: Mass-Spring System
 
@@ -226,32 +274,7 @@ This project aims to do system identification using a pHNN following [ref 2][2] 
 
 As the phenomena that the pHNN wants to recover can often be described by simple equations, generating the data from simulations is a commonly used and very practical approach. In systems where energy is preserved, it is likely that oscillations occur, so driven, dampened oscillators lend themselves very well to demonstrating the capabilities of the method. Canonical examples of this are forced and dampened mass-spring systems and Duffing oscillators, which are both used for benchmarking in [ref 2][2]. Because both oscillators can be represented as Ordinary Differential Equations (ODEs), exact solutions can be determined through standard methods. Finally, sampling and possibly perturbing the signal with noise yields input ($x$) and output ($\dot{x}$) data for the Machine Learning (ML) problem.
 
-## Work Breakdown
 
-| Task                                                  | Content                                                      | Estimate |
-| ----------------------------------------------------- | ------------------------------------------------------------ | -------- |
-| Literature review & proposal                          | Reading HNN / pHNN papers, writing this proposal             | 5 h      |
-| Ponder if its a good idea to expand the project scope | excitement about papers and interesting topic, doubting myself | 1 h      |
-| Dataset collection                                    | Implementing the forced/damped mass-spring and Duffing systems, generating trajectories and time derivatives with an ODE solver, adding measurement noise, train/test splits | 5 h      |
-| Designing and building the network                    | Implementing HNN and pHNN                                    | 10 h     |
-| Training and fine-tuning                              | Reproducing the pHNN baseline results, experimenting with architecture changes, evaluation of state/energy rollout error, noise robustness study | 4 h      |
-| Building an application                               | Small demo showing rollouts, learned force and damping, and energy over time compared to ground truth | 10 h     |
-| Writing the final report                              | Method, experiments, results, discussion                     | 12 h     |
-| Preparing the presentation                            | Slides and rehearsal                                         | 3 h      |
-| **Total**                                             |                                                              | **50 h** |
-
-Incorporating known forcing terms for control is a stretch goal and is not included in this estimate.
-
-
-
-## AI Usage
-
-I used Claude Code to:
-
--   write additional Comments in the Code 
--   explain concepts to me
--   implement the Embedded PHNN net and the cartpole system.
-    -   the only difference between the embedded PHNN (EmbeddedPHNN net + Cartpole system) to the generic PHNN (PHNN net + DampenedMassSpring (DMS) system) is how many states the system can have. The architecture of the networks is the same except for the number of in and outputs so all the deep learning can also be performed on the DMS system with the hand-implemented PHNN net. Its only drawback is that the DMS system makes for an trivial control system. Because i got really excited about the possibility of implementing a controller, i got a bit sidetracked and thought it was super important to do all the work on the embedded system, which made everything pretty complicated
 
 ## References
 

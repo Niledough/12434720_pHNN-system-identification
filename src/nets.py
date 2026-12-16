@@ -56,7 +56,7 @@ class SPD(nn.Module):
 
 class Baseline(nn.Module):
     """
-    Black-box neural ODE: an MLP approximates the RHS f(x,u) and is unrolled with RK4.
+    Black-box neural ODE: an MLP approximates the RHS f(x, u) and is unrolled with RK4.
     """
 
     def __init__(self, width, depth, horizon, stepsize, dim_state=2, dim_u=1):
@@ -75,7 +75,7 @@ class Baseline(nn.Module):
         x0: (batchsize, dim_state) initial states, u: (batchsize, dim_u) constant input.
         horizon: number of RK4 steps; defaults to the training horizon self.horizon.
                  Pass a larger value to roll out full trajectories at evaluation time.
-        Returns the predicted trajectory of shape (batchsize,horizon+1, dim_state), including x0.
+        Returns the predicted trajectory of shape (batchsize,horizon+1, dim_state) including x0.
         """
         horizon = self.horizon if horizon is None else horizon
         xs = [x0]
