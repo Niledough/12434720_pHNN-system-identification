@@ -1,4 +1,4 @@
-# Applied Deep Learning Project WS 2026: Energy-Shaping Controller based on Dissipative SymODE-Network
+# Applied Deep Learning Project WS 2026: Energy-Shaping Controller based on Dissipative SymODE-Network 
 
 ## TODO:
 
@@ -35,7 +35,7 @@ Theoretically, we want the horizon to be as long as possible because over more t
 
 ### Error Goal
 
-Unfortunately [ref 6][6] is very unclear about the model parameters and test scenario. Because [ref 6][6] is a continuation of [ref 5][5] (its largely identical but only used Sym ODEN, which is the same as DSODEN but without the damping matrix) by the same authors, it seems they implicitly assume that some parameters are the same in both papers. So i will try to get and overview over the parameters here. One Important metric missing in [ref 6][6] is the number of samples per epoch. There are numbers for it provided in [ref 5][5] but with otherwise identical parameters the error rates are different to [ref 6][6] so it can't be trusted. However this is an important metric because it is very likely that a large generic neural network with a sensible number of parameters can also achieve good performance when predicting the system trajectory if provided enough data. With less data the model is forced to rely more on broader learned knowledge about the system, which is exactly what the prior, itroduced through the Hamiltonian, aims to provide. For the Cartpole system, the relevant parameters in [ref 6][6] are:
+Unfortunately [ref 6][6] is very unclear about the model parameters and test scenario. Because [ref 6][6] is a continuation of [ref 5][5] (its largely identical but only used Sym ODEN, which is the same as Dissipative Symplectiv ODE Net (DSODEN) but without the damping matrix) by the same authors, it seems they implicitly assume that some parameters are the same in both papers. So i will try to get and overview over the parameters here. One Important metric missing in [ref 6][6] is the number of samples per epoch. There are numbers for it provided in [ref 5][5] but with otherwise identical parameters the error rates are different to [ref 6][6] so it can't be trusted. However this is an important metric because it is very likely that a large generic neural network with a sensible number of parameters can also achieve good performance when predicting the system trajectory if provided enough data. With less data the model is forced to rely more on broader learned knowledge about the system, which is exactly what the prior, itroduced through the Hamiltonian, aims to provide. For the Cartpole system, the relevant parameters in [ref 6][6] are:
 
 | Parameter              | Baseline NN       | DSODEN            | Baseline/DSODEN |
 | ---------------------- | ----------------- | ----------------- | --------------- |
@@ -68,7 +68,7 @@ So we will compare a naive-baseline, fully-connected neural network to the DSODE
 
 This gives a best baseline to (constant $\tau$) DSODEN ratio of 6.1 and therefore the target is to reach a ratio of 6.4 .
 
-For the Scheduled DSODEN to baseline ratio we reach 6.5, which only very slightly outperforms DSODEN $\tau$ =2 and is still well within the range of the standard deviation. However it is important to note that the presented data doesn't support the $\tau$-hyperparameter tuning results from [ref 5][5]. One reason for this could be that the training effort is just not sufficient for the more difficult optimization with higher $\tau$. 
+For the Scheduled DSODEN to baseline ratio we reach 6.5, which only very slightly outperforms DSODEN $\tau$ =2 and is still well within the range of the standard deviation. However it is important to note that the presented data doesn't support the $\tau$-hyperparameter tuning results from [ref 5][5]. One reason for this could be that the training effort is just not sufficient for the more difficult optimization with higher $\tau$. So solving a simpler problem better yields better results than solving the more difficult problem worse.
 
 ## How to run the code
 
