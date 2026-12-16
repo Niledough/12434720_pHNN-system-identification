@@ -10,13 +10,13 @@
 -   [ ] check good practice before handing in
     -   [ ] no abbreviations in var names
     -   [ ] check documentation -> Read the docs
-    -   [ ] update requirements.txt<
+    -   [x] update requirements.txt<
     -   [x] create Tests
     -   [x] preprocessing
     -   [x] postprocessing 
     -   [ ] learning
     -   [x] make sure application can be run easily + is documented how to do so -> Continuous integration server
-    -   [ ] auto-format code
+    -   [x] auto-format code
     -   [x] store weights in suitable formatyy
 
 
