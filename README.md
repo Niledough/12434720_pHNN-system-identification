@@ -72,13 +72,13 @@ For the Scheduled DSODEN to baseline ratio we reach 6.5, which only very slightl
 
 ## How to run the code
 
--   Setup the environment
+-   Setup the environment with `python 3.12`
 
     -   either rebuild the exact env: 
         `conda env create -f environment.yml`
         `conda activate adl`
     -   or do a minimal install based on `requirements_CI_pip.txt`
-        `pip install -r requirements.txt`
+        `pip install -r requirements_CI_pip.txt`
         `pip install ipykernel`
 
 -   Generate Data in `datagenerator.ipynb`: 
@@ -251,7 +251,18 @@ Looking at our loss function $(9)$, we can see that it only depends on our netwo
 
 ### Cartpole
 
-### Example: Mass-Spring System
+The Cartpole system consists of:
+
+-   a cart with mass that can move translational on a rail without friction
+    States: position $r$ and velocity $\dot{r}$ along the rail
+-   a massless pole attached to the cart which can only rotate relative to the cart. It has friction proportional to its angular velocity
+    States: angular position $\phi$ and angular velocity $\dot{\phi}$
+-   a point mass on top of the pole
+    States: vertical position depending on the pole length and the angular position
+
+​	
+
+### Mass-Spring System
 
 Consider a mass-spring system described by the second order ODE
 
